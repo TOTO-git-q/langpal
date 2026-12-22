@@ -1,8 +1,10 @@
 """SQLite 访问层。全项目唯一的连接入口。"""
+import os
 import sqlite3
 from pathlib import Path
 
-DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+_env_data_dir = (os.environ.get("LANGPAL_DATA_DIR") or "").strip()
+DATA_DIR = Path(_env_data_dir) if _env_data_dir else Path(__file__).resolve().parents[2] / "data"
 DB_PATH = DATA_DIR / "langpal.db"
 # 人设自定义头像的落地目录。放 data/ 下（和库同级）而不是 frontend/assets/：data/ 不进 git，
 # 部署时解包代码不会覆盖/清空它，头像跟着数据走。
@@ -162,6 +164,7 @@ def init_db() -> None:
 
 
 def get_conn() -> sqlite3.Connection:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")

@@ -4,6 +4,7 @@ import hmac
 import ipaddress
 import logging
 import os
+from contextlib import closing
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -23,8 +24,10 @@ logging.basicConfig(
 
 
 def _load_dotenv() -> None:
-    """极简 .env 加载（项目根 langpal/.env，存 DEEPSEEK_API_KEY 等）。
+    """极简 .env 加载（项目根 langpal/.env）。打包版 LANGPAL_PACKAGED=1 时跳过。
     已存在的环境变量不覆盖；必须在 providers 首次构造前执行——放在 routers import 之前。"""
+    if os.environ.get("LANGPAL_PACKAGED") == "1":
+        return
     env_path = Path(__file__).resolve().parents[2] / ".env"
     if not env_path.exists():
         return
@@ -37,12 +40,13 @@ def _load_dotenv() -> None:
 
 _load_dotenv()
 
-from .db import init_db  # noqa: E402
+from .db import get_conn, init_db  # noqa: E402
 from .routers import (  # noqa: E402
     chat, config, explain, furigana, hooks, listening, lore, memory, notebook, reading, reading_sources, review,
     speaking, study_storage, teaching, voice_settings, workspace_agent,
 )
 from .security import same_origin  # noqa: E402
+from .services.learning.tblt import migrate_legacy_phases  # noqa: E402
 
 app = FastAPI(title="LangPal", version="0.1.0")
 
@@ -56,8 +60,9 @@ app.include_router(workspace_agent_siwc.router, prefix="/api")
 from .routers import reader_bridge, reader_zotero  # noqa: E402  (reader MCP bridge and Zotero shelf; loopback only)
 for r in (reader_bridge.router, reader_zotero.router):
     app.include_router(r, prefix="/api")
-from .routers import learning as learning_router  # noqa: E402  (今天 / 建议 / 统计，docs/LEARNING.md)
-app.include_router(learning_router.router, prefix="/api")
+from .routers import daily, diagnostic, fluency, tblt, ulm, learning as learning_router  # noqa: E402
+for r in (learning_router.router, diagnostic.router, daily.router, ulm.router, fluency.router, tblt.router):
+    app.include_router(r, prefix="/api")
 
 
 # ---------------------------------------------------------------------------
@@ -176,6 +181,9 @@ def _restore_chatgpt_authorization() -> None:
 @app.on_event("startup")
 async def _startup():
     init_db()
+    with closing(get_conn()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        migrate_legacy_phases(conn)
     # 遗留的 chat_engine=codex 之类写回规范值（只改引擎选择这几个键）。
     try:
         from .providers import registry
@@ -186,9 +194,6 @@ async def _startup():
     _restore_chatgpt_authorization()
     # 世界书关键词的原形先在后台算好（第一轮聊天不用现分词），出错不影响启动
     try:
-        from contextlib import closing
-
-        from .db import get_conn
         from .services.lore import store as lore_store
 
         with closing(get_conn()) as conn:
@@ -229,7 +234,8 @@ app.mount("/avatars", StaticFiles(directory=AVATAR_DIR), name="avatars")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
-# Claude Design 产出放进 frontend/ 后自动托管
-_frontend = Path(__file__).resolve().parents[2] / "frontend"
+# 前端静态资源：打包版由 LANGPAL_FRONTEND_DIR 指定，开发版回退项目根 frontend/
+_env_frontend = (os.environ.get("LANGPAL_FRONTEND_DIR") or "").strip()
+_frontend = Path(_env_frontend) if _env_frontend else Path(__file__).resolve().parents[2] / "frontend"
 if (_frontend / "index.html").exists():
     app.mount("/", StaticFiles(directory=_frontend, html=True), name="frontend")

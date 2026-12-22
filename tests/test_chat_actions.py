@@ -60,6 +60,10 @@ class ActionTests(unittest.TestCase):
 [do:listen 题型] 马上开一组听力，题型可以不写；现在能选：en_conversation 校园对话、en_talk 学术讲解
 [do:review] 开始复习
 [do:lesson] 开始上下一课（他说「上课吧」「来一课」这类才用）
+[do:daily] 直接打开并开始今天的领学下一步（他说「开始学」「不知道学什么」「好吧」「随便安排」时就用这个）
+[do:diagnostic] 开始 5 分钟水平摸底测试
+[do:fluency] 开始流利度练习
+[do:tblt] 开始微任务输出
 [do:open course] 打开课程页
 [do:language 语言代码] 把聊天语言拨过去；现在有：en English、ja 日本語
 [do:fun on] / [do:fun off] 趣味模式

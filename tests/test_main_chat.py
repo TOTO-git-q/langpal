@@ -515,7 +515,7 @@ class ArchiveAndApiTests(MainBase):
         rule = self.c.post("/api/hooks/rules", json={"name": "x", "event": "chat.open",
                                                      "actions": [{"type": "inc_var", "name": "opened"}]}).json()["id"]
         r = self.c.post("/api/hooks/fire", json={"event": "chat.open"})
-        self.assertEqual(r.json()["fired"], [rule])
+        self.assertIn(rule, r.json()["fired"])
         self.assertEqual(json.loads(self.sql("SELECT value FROM hook_vars WHERE name = 'opened'")[0][0]), 1)
         self.assertEqual(self.sql("SELECT persona_id FROM hook_vars WHERE name = 'opened'")[0][0], 5)
 
@@ -536,13 +536,13 @@ class PointerTests(MainBase):
             session_pointers.migrate(conn)
             session_pointers.migrate(conn)
             conn.commit()
-        self.assertEqual(session_pointers.get("p5s19"), "cli-primary")
+        self.assertEqual(session_pointers.get("p5s19", engine="claude"), "cli-primary")
         self.assertIsNone(session_pointers.get("p6s19"))  # 副人设不会拿到主人设的指针
         session_pointers.set("p6s19", "cli-emma")
         session_pointers.set("p6s19", "gpt-thread", engine="chatgpt")
         self.assertEqual((session_pointers.get("p6s19"), session_pointers.get("p6s19", "chatgpt")),
                          ("cli-emma", "gpt-thread"))
-        self.assertEqual(session_pointers.clear("p6s19", engine="claude"), 1)
+        self.assertEqual(session_pointers.clear("p6s19", engine="google"), 1)
         self.assertIsNone(session_pointers.get("p6s19"))
         self.assertEqual(session_pointers.clear(persona_id=6), 1)
         session_pointers.set("p6s19", "again")

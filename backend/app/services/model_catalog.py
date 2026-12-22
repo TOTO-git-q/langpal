@@ -1,21 +1,20 @@
-"""连上各家接口之后读到什么模型就列什么：Claude（SDK 初始化信息）、DeepSeek / 自定义端点（/models）、
-ChatGPT 账号（账号模型目录）。只读，不保存。思考档位的读取和保存在 services/model_reasoning.py。
+"""连上各家接口之后读到什么模型就列什么：Google（Antigravity `agy`）、ChatGPT 账号（账号模型目录）。
+只读，不保存。思考档位的读取和保存在 services/model_reasoning.py。
 """
 import asyncio
 import json
 
 import httpx
-import tempfile
 
-from ..providers.deepseek import _deepseek_config, _custom_config
 from .model_reasoning import decorate, options
 
 MAX_BYTES = 8_000_000
-ENGINES = ("claude", "deepseek", "custom", "chatgpt")
+ENGINES = ("google", "chatgpt")
 
 
 class CatalogError(ValueError):
     pass
+
 
 def model_id(value):
     return isinstance(value, str) and 0 < len(value) <= 256 and value.strip() == value and not any(
@@ -45,55 +44,20 @@ def parse(value):
 
 
 async def discover(engine, *, transport=None):
-    if engine == "claude":
-        from claude_agent_sdk import ClaudeSDKClient, ClaudeAgentOptions
-        from ..providers.agent_sdk import _resolve_cli_path
+    if engine == "google":
+        from ..providers import agy, registry
+
         try:
-            with tempfile.TemporaryDirectory(prefix="jine-models-", ignore_cleanup_errors=True) as folder:
-                async with asyncio.timeout(25), ClaudeSDKClient(options=ClaudeAgentOptions(
-                    cli_path=_resolve_cli_path(), cwd=folder, tools=[], allowed_tools=[], setting_sources=[],
-                )) as client:
-                    info = await client.get_server_info()
-            rows = (info or {}).get("models", [])
-            return [{"id": row["value"], "label": row.get("displayName") or row["value"],
-                     "reasoning": options(row)} for row in rows
-                    if isinstance(row, dict) and model_id(row.get("value"))]
+            return await registry._get_primary().list_models()
+        except agy.AgyAuthRequired as error:
+            raise CatalogError(str(error)) from None
+        except agy.AgyError as error:
+            raise CatalogError(str(error)) from None
         except Exception:
-            raise CatalogError("暂时无法读取 Claude SDK 的模型信息，请重试。") from None
-    if engine == "deepseek":
-        config = _deepseek_config()
-    elif engine == "custom":
-        config = _custom_config(require_model=False)
-    elif engine == "chatgpt":
+            raise CatalogError("暂时无法读取 Google (Antigravity) 的模型列表，请重试。") from None
+    if engine == "chatgpt":
         return await _chatgpt_rows(transport=transport)
-    else:
-        raise CatalogError("这个连接没有提供 API 模型目录。")
-    if config is None:
-        raise CatalogError("请先保存这个服务的连接信息。")
-    base, key, _ = config
-    try:
-        async with asyncio.timeout(20), httpx.AsyncClient(
-            transport=transport, timeout=15, trust_env=False, follow_redirects=False,
-        ) as client:
-            async with client.stream("GET", base.rstrip("/") + "/models",
-                headers={"Authorization": "Bearer " + key} if key else {}) as response:
-                if response.status_code in (401, 403):
-                    raise CatalogError("服务鉴权失败，请检查这个连接的密钥。")
-                if response.status_code in (404, 405):
-                    raise CatalogError("这个服务暂未提供模型目录，可以直接填写模型名。")
-                response.raise_for_status()
-                data = bytearray()
-                async for chunk in response.aiter_bytes(chunk_size=16384):
-                    data.extend(chunk)
-                    if len(data) > MAX_BYTES:
-                        raise CatalogError("服务的模型目录过大。")
-        return parse(json.loads(data))
-    except CatalogError:
-        raise
-    except (httpx.HTTPError, TimeoutError):
-        raise CatalogError("暂时无法读取模型目录，请重试。") from None
-    except (ValueError, TypeError):
-        raise CatalogError("服务返回的模型目录无法读取。") from None
+    raise CatalogError("这个连接没有提供 API 模型目录。")
 
 
 async def _chatgpt_rows(*, transport=None):

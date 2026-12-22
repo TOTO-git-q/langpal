@@ -1,0 +1,164 @@
+{
+  "id": "everyday-work",
+  "title": "实用工作邮件与清晰沟通",
+  "goal": "写一封工作邮件，让收件人知道发生了什么、需要做什么、何时答复。",
+  "skill": "writing",
+  "exam": "英语日常与职场实用主线",
+  "points": [
+    {
+      "id": "coverage",
+      "label": "背景、影响与请求均有具体细节",
+      "needs": "all_bullets_done"
+    },
+    {
+      "id": "register",
+      "label": "语气符合工作关系"
+    },
+    {
+      "id": "action",
+      "label": "指出可执行的行动与期限"
+    }
+  ],
+  "sources": [
+    {
+      "id": "curriculum",
+      "title": "LangPal 英语日常与职场实用主线课程图谱",
+      "url": "backend/app/data/curriculum/graph_en.json",
+      "used": "en.t.everyday_work_study 节点界定学习目标。实用工作邮件与清晰沟通的例句、解说与题目为本课原创。"
+    }
+  ],
+  "cards": [
+    {
+      "id": "skeleton",
+      "type": "skeleton",
+      "title": "按邮件的阅读顺序组织",
+      "parts": [
+        {
+          "name": "主题与来意",
+          "what": "主题写出事项与变化，正文首句直接说明来意。",
+          "en": "Subject: Approval needed for the revised delivery time"
+        },
+        {
+          "name": "状态与影响",
+          "what": "给出最少的可核实信息、可选方案和影响。",
+          "en": "The supplier moved delivery from Tuesday to Thursday, so the demo kit will arrive after setup."
+        },
+        {
+          "name": "行动与期限",
+          "what": "指明收件人要确认什么、何时答复。",
+          "en": "Could you confirm by 2 p.m. whether we should use the backup kit?"
+        },
+        {
+          "name": "结尾",
+          "what": "感谢并署名，便于对方回信。",
+          "en": "Thanks for your help,\nMina"
+        }
+      ]
+    },
+    {
+      "id": "rubric",
+      "type": "rubric",
+      "title": "交付前自查",
+      "levels": [
+        {
+          "score": 2,
+          "name": "可行动",
+          "summary": "读完即可作决定。",
+          "signs": [
+            "三条要求均有具体信息。",
+            "语气自然，行动和回复时限完整。"
+          ]
+        },
+        {
+          "score": 1,
+          "name": "需追问",
+          "summary": "知道大意，尚缺一条关键信息。",
+          "signs": [
+            "缺少改动影响、可行方案或明确回复期限。"
+          ]
+        },
+        {
+          "score": 0,
+          "name": "未交付",
+          "summary": "收件人不能判断需要做什么。",
+          "signs": [
+            "只有模糊更新，或没有写出请求。"
+          ]
+        }
+      ],
+      "takeaways": [
+        {
+          "t": "收信人视角",
+          "d": "把邮件转给一个未参与讨论的同事，检查他能否复述决定与期限。"
+        }
+      ]
+    },
+    {
+      "id": "model",
+      "type": "model",
+      "title": "拆解一封示范邮件",
+      "task": {
+        "setting": "供应商把演示器材送货从周二改到周四，赶不上周三布置。你给项目负责人写信。",
+        "lead": "说明改动及影响，提出用备用套装，请对方在今天下午两点前确认。",
+        "to": "Chris",
+        "subject": "Approval needed: backup kit for Wednesday setup",
+        "bullets": [
+          "说清送货日期的变化和布置时间。",
+          "提出备用套装。",
+          "要求在今天下午两点前确认。"
+        ]
+      },
+      "responses": [
+        {
+          "score": 2,
+          "text": "Hi Chris,\n\nThe supplier moved our delivery from Tuesday to Thursday, so the demo kit won’t arrive in time for Wednesday’s setup. We have a backup kit in the storage room and can use it instead.\n\nCould you confirm by 2 p.m. today whether we should use the backup kit?\n\nThanks,\nMina",
+          "comment": "第一段交代事实和方案，第二段单独放请求，便于直接答复。",
+          "notes": [
+            {
+              "quote": "from Tuesday to Thursday",
+              "kind": "背景",
+              "note": "原日期和新日期均可核实。"
+            },
+            {
+              "quote": "by 2 p.m. today",
+              "kind": "期限",
+              "note": "用具体时间避免来回确认。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "type": "write",
+      "title": "限时写一封新邮件",
+      "minutes": 7,
+      "points": [
+        "coverage",
+        "register",
+        "action"
+      ],
+      "tasks": [
+        {
+          "id": "room-change",
+          "purpose": "协调短时变更",
+          "setting": "原订周五下午三点在 204 室给新同事做培训。204 室临时维修，310 室同一时段可用，但需要行政确认。你写信给负责场地的 Alex。",
+          "lead": "用英文写邮件，拟主题并提出具体确认请求。",
+          "to": "Alex",
+          "subject": "Room change for Friday onboarding",
+          "bullets": [
+            "说明原安排及为何不能使用 204。",
+            "提出 310 室，说明时间仍为周五三点。",
+            "请 Alex 周四中午前确认 310 室可以预订。"
+          ],
+          "must": [
+            "204 室因维修无法使用，原定周五下午三点。",
+            "改用 310 室，培训时间不变。",
+            "收件人 Alex 在周四中午前确认场地。"
+          ],
+          "model": "Hi Alex,\n\nRoom 204 is under repair, so we can’t use it for Friday’s 3 p.m. onboarding. Room 310 appears to be free, and we can keep the same time.\n\nCould you confirm by noon on Thursday that we can book Room 310?\n\nThanks,\nTaylor"
+        }
+      ]
+    }
+  ]
+}

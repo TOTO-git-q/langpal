@@ -1,0 +1,171 @@
+{
+  "id": "everyday-errands",
+  "title": "改签、预约与应急求助实战",
+  "goal": "在电话或窗口交代现有安排、提出可执行的新请求，再确认结果。",
+  "skill": "speaking",
+  "exam": "英语日常与职场实用主线",
+  "points": [
+    {
+      "id": "target-1",
+      "label": "标明现有安排"
+    },
+    {
+      "id": "target-2",
+      "label": "说明新请求或现场需求"
+    },
+    {
+      "id": "target-3",
+      "label": "确认最终安排"
+    }
+  ],
+  "sources": [
+    {
+      "id": "curriculum",
+      "title": "LangPal 英语日常与职场实用主线课程图谱",
+      "url": "backend/app/data/curriculum/graph_en.json",
+      "used": "en.t.everyday_errands 节点界定学习目标。改签、预约与应急求助实战的例句、解说与题目为本课原创。"
+    }
+  ],
+  "cards": [
+    {
+      "id": "steps",
+      "type": "steps",
+      "title": "先让对方定位，再要求行动",
+      "steps": [
+        {
+          "t": "交代对象",
+          "d": "提供预约号或姓名与原时间。"
+        },
+        {
+          "t": "说明变化",
+          "d": "给出新时段或需要的帮助。"
+        },
+        {
+          "t": "复述结果",
+          "d": "确认日期、地点和下一步；紧急时先报位置与现场需求。"
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "type": "table",
+      "title": "三种办事场景",
+      "cols": [
+        "情境",
+        "可用句",
+        "关键细节"
+      ],
+      "rows": [
+        [
+          "改签",
+          "I’m booked on the 2:10 train. Can I switch to the 4:30?",
+          "原班次与希望的班次。"
+        ],
+        [
+          "预约",
+          "Do you have anything after three on Friday?",
+          "日期与时间范围。"
+        ],
+        [
+          "求助",
+          "Someone has fallen by the north entrance. Can you call for help?",
+          "发生什么、具体位置、请对方做什么。"
+        ]
+      ]
+    },
+    {
+      "id": "check",
+      "type": "check",
+      "title": "随堂练习",
+      "points": [
+        "target-1",
+        "target-2",
+        "target-3"
+      ],
+      "groups": [
+        {
+          "items": [
+            {
+              "stem": "需要改签时，哪句方便柜台定位原订单？",
+              "options": [
+                "I’m on the 2:10 train under Chen.",
+                "I travel often.",
+                "There’s a late train."
+              ],
+              "answer": 0,
+              "why": "原班次和登记姓名能定位记录。",
+              "point": "target-1"
+            },
+            {
+              "stem": "星期五只能下午三点之后到，怎么问？",
+              "options": [
+                "Do you have anything after three on Friday?",
+                "What time is it?",
+                "Can I come before lunch?"
+              ],
+              "answer": 0,
+              "why": "明确了日期和可行时间。",
+              "point": "target-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quiz",
+      "type": "quiz",
+      "title": "场景小测",
+      "minutes": 4,
+      "points": [
+        "target-1",
+        "target-2",
+        "target-3"
+      ],
+      "sets": [
+        {
+          "id": "scenario-a",
+          "groups": [
+            {
+              "items": [
+                {
+                  "stem": "预约号是 LT28，原来是周二 9 点。选最完整的开场。",
+                  "options": [
+                    "My appointment is Tuesday at nine, reference LT28.",
+                    "I want a different time.",
+                    "My name is on a list."
+                  ],
+                  "answer": 0,
+                  "why": "预约号和原时段都交代清楚。",
+                  "point": "target-1"
+                },
+                {
+                  "stem": "在东门发现有人摔倒，向工作人员怎样求助？",
+                  "options": [
+                    "Someone has fallen by the east entrance. Can you get help?",
+                    "It happened over there.",
+                    "Please help me with this form."
+                  ],
+                  "answer": 0,
+                  "why": "提供位置并说明需要呼叫帮助。",
+                  "point": "target-2"
+                },
+                {
+                  "stem": "对方把你约到周六四点、北门店，如何确认？",
+                  "options": [
+                    "So that’s Saturday at four at the north branch, right?",
+                    "Is it the same as before?",
+                    "I’ll be there later."
+                  ],
+                  "answer": 0,
+                  "why": "复述日期、时间和分店。",
+                  "point": "target-3"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pass": 1
+    }
+  ]
+}

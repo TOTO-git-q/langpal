@@ -15,13 +15,23 @@ const { app, BrowserWindow, ipcMain, dialog, screen, shell } = require('electron
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
+const net = require('net');
 const { spawn, spawnSync } = require('child_process');
+
+const IS_PACKAGED = app.isPackaged;
+const TEST_DATA_DIR = (process.env.LANGPAL_TEST_DATA_DIR || '').trim();
+if (IS_PACKAGED || TEST_DATA_DIR) {
+  const profileDir = TEST_DATA_DIR || path.join(app.getPath('appData'), 'LangPal');
+  fs.mkdirSync(profileDir, { recursive: true });
+  app.setPath('userData', profileDir);
+}
 
 // ---------------------------------------------------------------------------
 // Paths — everything resolved to absolute paths from this file's location so
 // it does not matter what the current working directory is when launched.
 // ---------------------------------------------------------------------------
 function readConfig() {
+  if (IS_PACKAGED) return {};
   try {
     return JSON.parse(fs.readFileSync(path.join(__dirname, 'langpal.config.json'), 'utf8'));
   } catch {
@@ -30,32 +40,36 @@ function readConfig() {
 }
 const CONFIG = readConfig();
 
-// 装到 %LOCALAPPDATA%\Programs\LangPal 的启动器里 __dirname 是 resources\app，
-// 本地模式要靠 config 的 projectRoot 找回项目目录（.venv / backend / data 都在那）。
-// 发给别人的便携版：projectRoot、python 写相对路径，相对的是 LangPal.exe 所在的文件夹。
 const EXE_DIR = path.dirname(process.execPath);
-const ROOT_DIR = CONFIG.projectRoot ? path.resolve(EXE_DIR, CONFIG.projectRoot) : path.resolve(__dirname, '..');
+const ROOT_DIR = IS_PACKAGED
+  ? process.resourcesPath
+  : (CONFIG.projectRoot ? path.resolve(EXE_DIR, CONFIG.projectRoot) : path.resolve(__dirname, '..'));
 const BACKEND_DIR = path.join(ROOT_DIR, 'backend');
-const VENV_PYTHON = CONFIG.python ? path.resolve(ROOT_DIR, CONFIG.python) : path.join(ROOT_DIR, '.venv', 'Scripts', 'python.exe');
-const ICON_PATH = path.join(ROOT_DIR, 'frontend', 'assets', 'icons', 'jine.png');
+const FRONTEND_DIR = path.join(ROOT_DIR, 'frontend');
+const PACKAGED_DATA_DIR = path.join(app.getPath('userData'), 'data');
+const VENV_PYTHON = IS_PACKAGED
+  ? path.join(ROOT_DIR, 'runtime', 'python', 'python.exe')
+  : (CONFIG.python ? path.resolve(ROOT_DIR, CONFIG.python) : path.join(ROOT_DIR, '.venv', 'Scripts', 'python.exe'));
+const AGY_EXE = IS_PACKAGED ? path.join(ROOT_DIR, 'runtime', 'agy', 'agy.exe') : '';
+const ICON_PATH = IS_PACKAGED
+  ? path.join(__dirname, 'LangPal.ico')
+  : path.join(FRONTEND_DIR, 'assets', 'icons', 'jine.png');
 
 const BACKEND_HOST = '127.0.0.1';
-const BACKEND_PORT = 8787;
+const DEFAULT_BACKEND_PORT = 8787;
+let activePort = DEFAULT_BACKEND_PORT;
 
-// 远程后端模式：只当纯客户端——不探活本地、不 spawn、不 kill，退出也不动远端服务。
-// 地址来源优先级：环境变量 LANGPAL_BACKEND_URL > desktop/langpal.config.json 的 backendUrl。
-// 之所以要支持配置文件：Windows 的快捷方式/任务栏固定项没法带环境变量，只有把地址写进
-// 文件，LangPal.exe 才能被直接双击或固定到任务栏（见 README 的"图标与固定"一节）。
 function readConfiguredBackendUrl() {
+  if (IS_PACKAGED) return '';
   const fromEnv = (process.env.LANGPAL_BACKEND_URL || '').trim();
   if (fromEnv) return fromEnv;
   return String(CONFIG.backendUrl || '').trim();
 }
 
 const REMOTE_URL = readConfiguredBackendUrl().replace(/\/+$/, '');
-const BASE_URL = REMOTE_URL || `http://${BACKEND_HOST}:${BACKEND_PORT}`;
-const HEALTH_URL = `${BASE_URL}/api/health`;
-const APP_URL = `${BASE_URL}/`;
+const baseUrl = () => REMOTE_URL || `http://${BACKEND_HOST}:${activePort}`;
+const healthUrl = () => `${baseUrl()}/api/health`;
+const appUrl = () => `${baseUrl()}/`;
 
 const WINDOW_STATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json');
 const SELFTEST = !!process.env.LANGPAL_SELFTEST_OUT;
@@ -110,7 +124,7 @@ if (!gotLock) {
 // ---------------------------------------------------------------------------
 // Backend health check / spawn / tree-kill
 // ---------------------------------------------------------------------------
-function checkHealth(timeoutMs = 1000, url = HEALTH_URL) {
+function checkHealth(timeoutMs = 1000, url = healthUrl()) {
   return new Promise((resolve) => {
     let settled = false;
     const req = http.get(url, { timeout: timeoutMs }, (res) => {
@@ -148,36 +162,89 @@ async function waitForHealth(maxMs, intervalMs) {
   return false;
 }
 
+function isPortAvailable(port) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.once('error', () => resolve(false));
+    server.listen(port, BACKEND_HOST, () => server.close(() => resolve(true)));
+  });
+}
+
+async function pickFreePort() {
+  if (await isPortAvailable(DEFAULT_BACKEND_PORT)) return DEFAULT_BACKEND_PORT;
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, BACKEND_HOST, () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
 function spawnBackend() {
   if (!fs.existsSync(VENV_PYTHON)) {
     throw new Error(
-      `找不到 venv 的 python.exe：${VENV_PYTHON}\n` +
-      '请先在项目根目录运行一次 run.bat 建好虚拟环境，或手动创建 .venv。'
+      `找不到 Python 运行时：${VENV_PYTHON}\n` +
+      (IS_PACKAGED ? '安装包文件不完整，请重新安装。' : '请先在项目根目录运行一次 run.bat 建好虚拟环境，或手动创建 .venv。')
     );
   }
-  // 便携版自带的 Kokoro（听力的发声）：路径写在 config 里，相对 projectRoot；没写就照旧读后端的 .env
   const env = { ...process.env };
-  if (CONFIG.kokoro?.python && CONFIG.kokoro?.assets) {
-    env.LANGPAL_LISTENING_TTS_PYTHON = path.resolve(ROOT_DIR, CONFIG.kokoro.python);
-    env.LANGPAL_LISTENING_TTS_ASSETS = path.resolve(ROOT_DIR, CONFIG.kokoro.assets);
+  let pyArgs = ['-m', 'uvicorn', 'app.main:app', '--app-dir', BACKEND_DIR, '--host', BACKEND_HOST, '--port', String(activePort)];
+  let stdio = ['ignore', 'pipe', 'pipe'];
+  let logFd = null;
+
+  if (IS_PACKAGED) {
+    if (!fs.existsSync(AGY_EXE)) {
+      throw new Error(`安装文件缺失：${AGY_EXE}`);
+    }
+    for (const key of Object.keys(env)) {
+      if (/^(OPENAI|ANTHROPIC|CLAUDE|DEEPSEEK|CODEX|PYTHON|LANGPAL)_/.test(key)) delete env[key];
+    }
+    fs.mkdirSync(PACKAGED_DATA_DIR, { recursive: true });
+    Object.assign(env, {
+      LANGPAL_PACKAGED: '1',
+      LANGPAL_DATA_DIR: PACKAGED_DATA_DIR,
+      LANGPAL_FRONTEND_DIR: FRONTEND_DIR,
+      LANGPAL_AGY_EXE: AGY_EXE,
+      LANGPAL_SIWC_DIR: path.join(PACKAGED_DATA_DIR, 'siwc'),
+      FASTEMBED_CACHE_PATH: path.join(PACKAGED_DATA_DIR, 'models'),
+      HF_HOME: path.join(PACKAGED_DATA_DIR, 'hf-cache'),
+      PYTHONDONTWRITEBYTECODE: '1',
+      PYTHONUTF8: '1',
+      PYTHONNOUSERSITE: '1',
+    });
+    pyArgs = ['-I', '-B', ...pyArgs, '--log-level', 'info'];
+    logFd = fs.openSync(path.join(app.getPath('userData'), 'backend.log'), 'a');
+    stdio = ['ignore', logFd, logFd];
+  } else {
+    // 便携版自带的 Kokoro（听力的发声）：路径写在 config 里，相对 projectRoot；没写就照旧读后端的 .env
+    if (CONFIG.kokoro?.python && CONFIG.kokoro?.assets) {
+      env.LANGPAL_LISTENING_TTS_PYTHON = path.resolve(ROOT_DIR, CONFIG.kokoro.python);
+      env.LANGPAL_LISTENING_TTS_ASSETS = path.resolve(ROOT_DIR, CONFIG.kokoro.assets);
+    }
+    if (CONFIG.voicevox) {
+      env.LANGPAL_VOICEVOX_ENGINE = path.resolve(EXE_DIR, CONFIG.voicevox);
+    }
   }
-  if (CONFIG.voicevox) {
-    env.LANGPAL_VOICEVOX_ENGINE = path.resolve(EXE_DIR, CONFIG.voicevox);
-  }
+
   const child = spawn(
     VENV_PYTHON,
-    ['-m', 'uvicorn', 'app.main:app', '--app-dir', BACKEND_DIR, '--port', String(BACKEND_PORT)],
+    pyArgs,
     {
       cwd: ROOT_DIR,
       env,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio,
       windowsHide: true,
     }
   );
+  if (logFd !== null) {
+    try { fs.closeSync(logFd); } catch {}
+  }
   backendProcess = child;
   backendOwnedByUs = true;
-  child.stdout.on('data', (d) => process.stdout.write(`[backend] ${d}`));
-  child.stderr.on('data', (d) => process.stderr.write(`[backend] ${d}`));
+  if (child.stdout) child.stdout.on('data', (d) => process.stdout.write(`[backend] ${d}`));
+  if (child.stderr) child.stderr.on('data', (d) => process.stderr.write(`[backend] ${d}`));
   child.on('exit', (code, signal) => {
     console.log(`[backend] child process exited (code=${code} signal=${signal})`);
     if (backendProcess === child) {
@@ -232,7 +299,7 @@ function resolveNode() {
 }
 
 function spawnCoach() {
-  if (CONFIG.coach === false) throw new Error('这个版本没有带口语课程序。');   // 便携版不带口语课（它有好几个 G）
+  if (IS_PACKAGED || CONFIG.coach === false) throw new Error('当前为轻装版，未包含口语课程序。');
   const script = path.join(COACH_ROOT, 'scripts', 'serve.mjs');
   if (!fs.existsSync(script)) {
     throw new Error(`找不到口语课：${COACH_ROOT}\n在 desktop/langpal.config.json 的 coachRoot 里填口语课所在的文件夹。`);
@@ -322,12 +389,38 @@ async function bootstrap() {
     if (!ok) {
       dialog.showErrorBox(
         'LangPal 远程后端不可达',
-        `${HEALTH_URL}\n请确认小主机上的 langpal 服务在跑、本机 Tailscale 已连接。`
+        `${healthUrl()}\n请确认小主机上的 langpal 服务在跑、本机 Tailscale 已连接。`
       );
       app.quit();
       return;
     }
-    createWindow();
+    createWindow(appUrl());
+    return;
+  }
+  if (IS_PACKAGED) {
+    activePort = await pickFreePort();
+    createWindow(null);
+    try {
+      await win.loadFile(path.join(__dirname, 'splash.html'));
+    } catch {}
+    try {
+      spawnBackend();
+    } catch (e) {
+      dialog.showErrorBox('LangPal 启动失败', String((e && e.message) || e));
+      app.quit();
+      return;
+    }
+    const ok = await waitForHealth(60000, 300);
+    if (!ok) {
+      dialog.showErrorBox(
+        'LangPal 启动失败',
+        `后端服务在 60 秒内未就绪：${healthUrl()}\n请查看日志：${path.join(app.getPath('userData'), 'backend.log')}`
+      );
+      killOwnedBackend();
+      app.quit();
+      return;
+    }
+    win.webContents.session.clearCache().finally(() => win.loadURL(appUrl()));
     return;
   }
   const alreadyRunning = await checkHealth(1000);
@@ -346,7 +439,7 @@ async function bootstrap() {
     if (!ok) {
       dialog.showErrorBox(
         'LangPal 启动失败',
-        `后端服务在 30 秒内未就绪：${HEALTH_URL}\n请检查 backend 依赖是否已安装（.venv 是否完整）。`
+        `后端服务在 30 秒内未就绪：${healthUrl()}\n请检查 backend 依赖是否已安装（.venv 是否完整）。`
       );
       killOwnedBackend();
       app.quit();
@@ -354,7 +447,7 @@ async function bootstrap() {
     }
     console.log('[backend] our spawned backend is healthy');
   }
-  createWindow();
+  createWindow(appUrl());
 }
 
 // ---------------------------------------------------------------------------
@@ -410,7 +503,7 @@ function saveWindowStateSoon() {
 // ---------------------------------------------------------------------------
 // Window creation
 // ---------------------------------------------------------------------------
-function createWindow() {
+function createWindow(initialUrl = appUrl()) {
   const saved = loadWindowState();
   const bounds = clampToVisibleArea(
     saved || { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT }
@@ -494,7 +587,9 @@ function createWindow() {
 
   // 前端大改版后，持久 profile 里的启发式 HTTP 缓存会拿旧 JS 配新 HTML（真踩过：
   // 旧版 setWallpaper 报错）。后端已加 Cache-Control: no-cache，这里再清一次兜底。
-  win.webContents.session.clearCache().finally(() => win.loadURL(APP_URL));
+  if (initialUrl) {
+    win.webContents.session.clearCache().finally(() => win.loadURL(initialUrl));
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -543,7 +638,7 @@ function openStage(character) {
   stageWin.on('move', saveStageBounds);
   stageWin.on('closed', () => { stageWin = null; clearInterval(stageCursorTimer); stageCursorTimer = null; });
   stageWin.webContents.on('console-message', (event) => console.log(`[stage:${event.level}] ${event.message}`));
-  stageWin.loadURL(`${BASE_URL}/stage.html?c=${encodeURIComponent(id)}`);
+  stageWin.loadURL(`${baseUrl()}/stage.html?c=${encodeURIComponent(id)}`);
   stageCursorTimer = setInterval(() => {
     if (!stageWin || stageWin.isDestroyed() || !stageWin.isVisible() || stageWin.isMinimized()) return;
     const cursor = screen.getCursorScreenPoint();
@@ -603,10 +698,15 @@ if (process.env.LANGPAL_SELFTEST_OUT) {
     win.webContents.on('console-message', (e) => {
       if (e.level === 'error') consoleErrors.push(e.message);
     });
-    win.webContents.once('did-finish-load', async () => {
+    const onLoaded = async () => {
+      const current = win.webContents.getURL();
+      if (!current.startsWith('http://')) {
+        win.webContents.once('did-finish-load', onLoaded);
+        return;
+      }
       // let renderer JS settle; LANGPAL_SELFTEST_SETTLE_MS lengthens it when the first screen loads more
       await new Promise((r) => setTimeout(r, Number(process.env.LANGPAL_SELFTEST_SETTLE_MS) || 800));
-      const result = { ts: new Date().toISOString() };
+      const result = { ts: new Date().toISOString(), url: current };
       try {
         const image = await win.webContents.capturePage();
         fs.writeFileSync(shotPath, image.toPNG());
@@ -622,6 +722,18 @@ if (process.env.LANGPAL_SELFTEST_OUT) {
         );
       } catch (e) {
         result.bridgeError = String(e);
+      }
+      try {
+        result.apiSmoke = await win.webContents.executeJavaScript(
+          '(async () => {' +
+          ' const st = await (await fetch("/api/engines/status")).json();' +
+          ' const ps = await (await fetch("/api/personas")).json();' +
+          ' const msgs = await (await fetch("/api/chat/main/messages")).json();' +
+          ' return { engines: Object.keys(st), chat_engine: st.chat_engine, personas: (ps.items || []).map(p => p.name), messages: (msgs.items || []).length };' +
+          '})()'
+        );
+      } catch (e) {
+        result.apiSmokeError = String(e);
       }
       try {
         await win.webContents.executeJavaScript('window.langpalDesktop.minimize()');
@@ -682,7 +794,8 @@ if (process.env.LANGPAL_SELFTEST_OUT) {
       result.backendPid = backendProcess ? backendProcess.pid : null;
       try { fs.writeFileSync(outPath, JSON.stringify(result, null, 2)); } catch (e) { console.error(e); }
       setTimeout(() => app.quit(), 500);
-    });
+    };
+    win.webContents.once('did-finish-load', onLoaded);
   };
   app.whenReady().then(() => setTimeout(attachSelfTest, 100));
 }

@@ -1,0 +1,1016 @@
+[
+  {
+    "id": "en-reschedule",
+    "language": "en",
+    "template_type": "info_gap",
+    "primary_skill": "en.t.everyday_errands",
+    "title": "凭编号预约改签",
+    "partner_role": "Booking clerk",
+    "world_state": "The clerk needs the booking reference and requested new slot to look up a change.",
+    "learner_brief": "用英语向客服请求改签。在同一个请求中明确说出预约号、希望的新时段，并使用改签动词。",
+    "learner_facts": [
+      "Booking reference: BK42; current booking: Tuesday.",
+      "Only acceptable new slot: Friday at 3 (Friday at three)."
+    ],
+    "required_slots": [
+      {
+        "id": "reference",
+        "label": "预约编号",
+        "patterns": [
+          "\\bBK42\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "new-time",
+        "label": "希望改到的时段",
+        "patterns": [
+          "(?:^|[.!?]\\s+|\\b(?:to|on|for|prefer)\\s+)(?:Friday at (?:3|three))\\b(?!:\\d|[ ]*a\\.?m\\b)"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "change",
+        "label": "明确的改签请求",
+        "patterns": [
+          "\\b(?:can|could|would)\\b[^.!?\\n]{0,64}\\b(?:move|change|switch|reschedule|rebook)\\b",
+          "\\bi(?: would|'d) like to (?:move|change|switch|reschedule|rebook)\\b"
+        ],
+        "kind": "form"
+      }
+    ],
+    "goal": "Ask the clerk to move the correct booking to the only workable slot.",
+    "decisive_contrast": "A change request ties a specific reservation to a new time; a list of booking details is insufficient.",
+    "elicit_directive": "Ask which booking or new slot they mean, according to the missing evidence. If both details are present, ask them to state the action as a request. Wait for the full request.",
+    "recast_line": "Could you move booking [reference] to [new time]?",
+    "transfer_variant": {
+      "learner_brief": "用英语向客服请求改签。在同一个请求中明确说出预约号、希望的新时段，并使用改签动词。",
+      "learner_facts": [
+        "Booking reference: HM71; current booking: Friday.",
+        "Only acceptable new slot: Monday at 10 (Monday at ten)."
+      ],
+      "required_slots": [
+        {
+          "id": "reference",
+          "label": "预约编号",
+          "patterns": [
+            "\\bHM71\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "new-time",
+          "label": "希望改到的时段",
+          "patterns": [
+            "(?:^|[.!?]\\s+|\\b(?:to|on|for|prefer)\\s+)(?:Monday at (?:10|ten))\\b(?!:\\d|[ ]*p\\.?m\\b)"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "change",
+          "label": "明确的改签请求",
+          "patterns": [
+            "\\b(?:can|could|would)\\b[^.!?\\n]{0,64}\\b(?:move|change|switch|reschedule|rebook)\\b",
+            "\\bi(?: would|'d) like to (?:move|change|switch|reschedule|rebook)\\b"
+          ],
+          "kind": "form"
+        }
+      ]
+    },
+    "opening_line": "What can I help you change today?"
+  },
+  {
+    "id": "en-parcel",
+    "language": "en",
+    "template_type": "info_gap",
+    "primary_skill": "en.f.daily_speech_acts",
+    "title": "交代代领包裹",
+    "partner_role": "Friend collecting a parcel",
+    "world_state": "Ame can collect one parcel and has no label or pickup window yet.",
+    "learner_brief": "请代收人选择正确包裹并在指定时段领取。用祈使句或请求句把两项信息连在同一条留言。",
+    "learner_facts": [
+      "Parcel label: P-17.",
+      "Pickup window: Thursday morning; Thursday afternoon is unavailable."
+    ],
+    "required_slots": [
+      {
+        "id": "parcel",
+        "label": "领取标签",
+        "patterns": [
+          "\\bP[- ]?17\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "window",
+        "label": "领取时段",
+        "patterns": [
+          "\\b(?:Thursday morning|Thursday a\\.?m\\.?)\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "instruction",
+        "label": "领取指令",
+        "patterns": [
+          "(?:^|[.!?\\n]\\s*|\\b(?:can|could|would) you\\s+)(?:please\\s+)?(?:pick up|collect)\\b[^.!?\\n]{0,46}\\bP[- ]?17\\b"
+        ],
+        "kind": "form"
+      }
+    ],
+    "goal": "Tell Ame which parcel to collect and when.",
+    "decisive_contrast": "A pickup instruction specifies the parcel to collect; label and window alone do not assign an action.",
+    "elicit_directive": "Ask for the label or pickup window if it is missing. If the action is unclear, ask what you should do with the parcel. Wait for one complete instruction.",
+    "recast_line": "Could you pick up parcel [label] during [pickup window]?",
+    "transfer_variant": {
+      "learner_brief": "请代收人选择正确包裹并在指定时段领取。用祈使句或请求句把两项信息连在同一条留言。",
+      "learner_facts": [
+        "Parcel label: K-53.",
+        "Pickup window: Saturday afternoon; Saturday morning is unavailable."
+      ],
+      "required_slots": [
+        {
+          "id": "parcel",
+          "label": "领取标签",
+          "patterns": [
+            "\\bK[- ]?53\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "window",
+          "label": "领取时段",
+          "patterns": [
+            "\\b(?:Saturday afternoon|Saturday p\\.?m\\.?)\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "instruction",
+          "label": "领取指令",
+          "patterns": [
+            "(?:^|[.!?\\n]\\s*|\\b(?:can|could|would) you\\s+)(?:please\\s+)?(?:pick up|collect)\\b[^.!?\\n]{0,46}\\bK[- ]?53\\b"
+          ],
+          "kind": "form"
+        }
+      ]
+    },
+    "opening_line": "I can collect a parcel for you. What should I do?"
+  },
+  {
+    "id": "en-visitor-badge",
+    "language": "en",
+    "template_type": "info_gap",
+    "primary_skill": "en.t.everyday_work_study",
+    "title": "告知访客领证方式",
+    "partner_role": "Visitor arriving for a meeting",
+    "world_state": "A visitor needs to find the right desk and know which name is on the booking.",
+    "learner_brief": "给第一次到访的客人说明领证人姓名及领取地点。用一句完整交代，明确说证件可以领取。",
+    "learner_facts": [
+      "Name on visitor list: Maya Chen.",
+      "Badge pickup: west desk (west reception); desk: West Lobby."
+    ],
+    "required_slots": [
+      {
+        "id": "visitor",
+        "label": "访客登记姓名",
+        "patterns": [
+          "\\bMaya Chen\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "desk",
+        "label": "领取地点",
+        "patterns": [
+          "\\b(?:west desk|west reception)\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "pickup",
+        "label": "证件领取说明",
+        "patterns": [
+          "\\b(?:you can|please|you should|you(?: will|’ll|\\'ll) need to) (?:pick up|collect|get)\\b[^.!?\\n]{0,30}\\bbadge\\b"
+        ],
+        "kind": "form"
+      }
+    ],
+    "goal": "Give the guest a usable badge pickup instruction.",
+    "decisive_contrast": "The visitor needs a clear pickup action in addition to a name and location.",
+    "elicit_directive": "Ask for the missing name or pickup location. If both are present, ask whether the visitor needs to do anything there. Wait for a full instruction.",
+    "recast_line": "You can collect your badge at [desk]; it is under [name].",
+    "transfer_variant": {
+      "learner_brief": "给第一次到访的客人说明领证人姓名及领取地点。用一句完整交代，明确说证件可以领取。",
+      "learner_facts": [
+        "Name on visitor list: Leo Park.",
+        "Badge pickup: east desk (east reception); desk: East Lobby."
+      ],
+      "required_slots": [
+        {
+          "id": "visitor",
+          "label": "访客登记姓名",
+          "patterns": [
+            "\\bLeo Park\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "desk",
+          "label": "领取地点",
+          "patterns": [
+            "\\b(?:east desk|east reception)\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "pickup",
+          "label": "证件领取说明",
+          "patterns": [
+            "\\b(?:you can|please|you should|you(?: will|’ll|\\'ll) need to) (?:pick up|collect|get)\\b[^.!?\\n]{0,30}\\bbadge\\b"
+          ],
+          "kind": "form"
+        }
+      ]
+    },
+    "opening_line": "I’ve just arrived. How do I get my visitor badge?"
+  },
+  {
+    "id": "en-route",
+    "language": "en",
+    "template_type": "reasoning_gap",
+    "primary_skill": "en.t.everyday_errands",
+    "title": "按到达时限选路线",
+    "partner_role": "Travel companion",
+    "world_state": "Ame can take either service but needs to arrive by the stated deadline.",
+    "learner_brief": "选一个能准时到的路线，再排除另一个并说明它到达的时间。",
+    "learner_facts": [
+      "Arrive by 8:45.",
+      "Blue Line arrives at 8:30; Express Bus arrives at 9:10."
+    ],
+    "required_slots": [
+      {
+        "id": "choice",
+        "label": "可行选项",
+        "patterns": [
+          "(?<!don['’]t )(?<!not )(?<!never )\\b(?:take|choose|use|recommend|book|go with|pick)\\s+(?:the\\s+)?Blue Line\\b",
+          "\\bBlue Line\\s+(?:works|is the (?:best|right|feasible|affordable) (?:choice|option)|meets (?:the|our) (?:deadline|budget))\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "constraint",
+        "label": "被排除线路的到达时间",
+        "patterns": [
+          "\\b(?:9:10|nine ten)\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "ruling-out",
+        "label": "明确排除另一项并说明原因",
+        "patterns": [
+          "\\b(?:skip|avoid|rule out|reject|don.t (?:take|choose|use|book))\\s+(?:the\\s+)?Express Bus\\b[^.!?\\n]{0,24}\\b(?:because|since|as)\\b[^.!?\\n]{0,56}\\b(?:9:10|nine ten)\\b",
+          "\\bExpress Bus\\b[^.!?\\n]{0,16}\\b(?:won.t work|is out|isn.t (?:feasible|an option))\\b[^.!?\\n]{0,12}\\b(?:because|since|as)\\b[^.!?\\n]{0,56}\\b(?:9:10|nine ten)\\b"
+        ],
+        "kind": "form"
+      }
+    ],
+    "goal": "Recommend the service that meets the arrival deadline and explain the other service’s failure.",
+    "decisive_contrast": "The alternative must be explicitly ruled out for its arrival time.",
+    "elicit_directive": "Ask which service to take or what prevents taking the other service, depending on what is missing. Wait for a recommendation and reason together.",
+    "recast_line": "Take [feasible route]. Skip [other route] because it arrives at [late time].",
+    "transfer_variant": {
+      "learner_brief": "选一个能准时到的路线，再排除另一个并说明它到达的时间。",
+      "learner_facts": [
+        "Arrive by 5:15.",
+        "River Shuttle arrives at 5:05; Green Tram arrives at 5:40."
+      ],
+      "required_slots": [
+        {
+          "id": "choice",
+          "label": "可行选项",
+          "patterns": [
+            "(?<!don['’]t )(?<!not )(?<!never )\\b(?:take|choose|use|recommend|book|go with|pick)\\s+(?:the\\s+)?River Shuttle\\b",
+            "\\bRiver Shuttle\\s+(?:works|is the (?:best|right|feasible|affordable) (?:choice|option)|meets (?:the|our) (?:deadline|budget))\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "constraint",
+          "label": "被排除线路的到达时间",
+          "patterns": [
+            "\\b(?:5:40|five forty)\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "ruling-out",
+          "label": "明确排除另一项并说明原因",
+          "patterns": [
+            "\\b(?:skip|avoid|rule out|reject|don.t (?:take|choose|use|book))\\s+(?:the\\s+)?Green Tram\\b[^.!?\\n]{0,24}\\b(?:because|since|as)\\b[^.!?\\n]{0,56}\\b(?:5:40|five forty)\\b",
+            "\\bGreen Tram\\b[^.!?\\n]{0,16}\\b(?:won.t work|is out|isn.t (?:feasible|an option))\\b[^.!?\\n]{0,12}\\b(?:because|since|as)\\b[^.!?\\n]{0,56}\\b(?:5:40|five forty)\\b"
+          ],
+          "kind": "form"
+        }
+      ]
+    },
+    "opening_line": "Which route works for us?"
+  },
+  {
+    "id": "en-room",
+    "language": "en",
+    "template_type": "reasoning_gap",
+    "primary_skill": "en.t.everyday_work_study",
+    "title": "给团队选合适的会议室",
+    "partner_role": "Colleague booking a room",
+    "world_state": "Only one room meets the team’s capacity requirement.",
+    "learner_brief": "为 12 人选会议室。明确排除另一间并说明它能坐多少人。",
+    "learner_facts": [
+      "We have 12 people.",
+      "Cedar Room seats 16; Pine Room seats 8."
+    ],
+    "required_slots": [
+      {
+        "id": "choice",
+        "label": "可行选项",
+        "patterns": [
+          "(?<!don['’]t )(?<!not )(?<!never )\\b(?:take|choose|use|recommend|book|go with|pick)\\s+(?:the\\s+)?Cedar Room\\b",
+          "\\bCedar Room\\s+(?:works|is the (?:best|right|feasible|affordable) (?:choice|option)|meets (?:the|our) (?:deadline|budget))\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "constraint",
+        "label": "被排除房间的容量",
+        "patterns": [
+          "\\b(?:seats?|holds?|fits?)\\s+(?:only\\s+)?(?:8|eight)\\b\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "ruling-out",
+        "label": "明确排除另一项并说明原因",
+        "patterns": [
+          "\\b(?:skip|avoid|rule out|reject|don.t (?:take|choose|use|book))\\s+(?:the\\s+)?Pine Room\\b[^.!?\\n]{0,24}\\b(?:because|since|as)\\b[^.!?\\n]{0,56}\\b(?:seats?|holds?|fits?)\\s+(?:only\\s+)?(?:8|eight)\\b\\b",
+          "\\bPine Room\\b[^.!?\\n]{0,16}\\b(?:won.t work|is out|isn.t (?:feasible|an option))\\b[^.!?\\n]{0,12}\\b(?:because|since|as)\\b[^.!?\\n]{0,56}\\b(?:seats?|holds?|fits?)\\s+(?:only\\s+)?(?:8|eight)\\b\\b"
+        ],
+        "kind": "form"
+      }
+    ],
+    "goal": "Recommend a room and identify why the other would not work.",
+    "decisive_contrast": "Rule the alternative out by naming its capacity, independently of the recommendation.",
+    "elicit_directive": "Ask which room is workable or ask for the other room’s capacity and why it matters. Wait for their recommendation with a reason.",
+    "recast_line": "Book [feasible room]. Skip [other room] because it seats only [capacity].",
+    "transfer_variant": {
+      "learner_brief": "为 18 人选会议室。明确排除另一间并说明它能坐多少人。",
+      "learner_facts": [
+        "We have 18 people.",
+        "Oak Room seats 20; Maple Room seats 14."
+      ],
+      "required_slots": [
+        {
+          "id": "choice",
+          "label": "可行选项",
+          "patterns": [
+            "(?<!don['’]t )(?<!not )(?<!never )\\b(?:take|choose|use|recommend|book|go with|pick)\\s+(?:the\\s+)?Oak Room\\b",
+            "\\bOak Room\\s+(?:works|is the (?:best|right|feasible|affordable) (?:choice|option)|meets (?:the|our) (?:deadline|budget))\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "constraint",
+          "label": "被排除房间的容量",
+          "patterns": [
+            "\\b(?:seats?|holds?|fits?)\\s+(?:only\\s+)?(?:14|fourteen)\\b\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "ruling-out",
+          "label": "明确排除另一项并说明原因",
+          "patterns": [
+            "\\b(?:skip|avoid|rule out|reject|don.t (?:take|choose|use|book))\\s+(?:the\\s+)?Maple Room\\b[^.!?\\n]{0,24}\\b(?:because|since|as)\\b[^.!?\\n]{0,56}\\b(?:seats?|holds?|fits?)\\s+(?:only\\s+)?(?:14|fourteen)\\b\\b",
+            "\\bMaple Room\\b[^.!?\\n]{0,16}\\b(?:won.t work|is out|isn.t (?:feasible|an option))\\b[^.!?\\n]{0,12}\\b(?:because|since|as)\\b[^.!?\\n]{0,56}\\b(?:seats?|holds?|fits?)\\s+(?:only\\s+)?(?:14|fourteen)\\b\\b"
+          ],
+          "kind": "form"
+        }
+      ]
+    },
+    "opening_line": "Which room should I reserve?"
+  },
+  {
+    "id": "en-budget",
+    "language": "en",
+    "template_type": "reasoning_gap",
+    "primary_skill": "en.d.logic_connectors",
+    "title": "按预算选配送方案",
+    "partner_role": "Colleague buying supplies",
+    "world_state": "Ame has a firm budget and needs a delivery method meeting it.",
+    "learner_brief": "预算 12 美元。推荐可选方案，再解释为何排除另一个，报出其价格。",
+    "learner_facts": [
+      "Budget: $12.",
+      "Locker Pickup costs $8; Courier Drop costs $16."
+    ],
+    "required_slots": [
+      {
+        "id": "choice",
+        "label": "可行选项",
+        "patterns": [
+          "(?<!don['’]t )(?<!not )(?<!never )\\b(?:take|choose|use|recommend|book|go with|pick)\\s+(?:the\\s+)?Locker Pickup\\b",
+          "\\bLocker Pickup\\s+(?:works|is the (?:best|right|feasible|affordable) (?:choice|option)|meets (?:the|our) (?:deadline|budget))\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "constraint",
+        "label": "被排除方案的价格",
+        "patterns": [
+          "\\bcosts?\\s+(?:[$]16|(?:16|sixteen)\\s+dollars)\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "ruling-out",
+        "label": "明确排除另一项并说明原因",
+        "patterns": [
+          "\\b(?:skip|avoid|rule out|reject|don.t (?:take|choose|use|book))\\s+(?:the\\s+)?Courier Drop\\b[^.!?\\n]{0,24}\\b(?:because|since|as)\\b[^.!?\\n]{0,56}\\bcosts?\\s+(?:[$]16|(?:16|sixteen)\\s+dollars)\\b",
+          "\\bCourier Drop\\b[^.!?\\n]{0,16}\\b(?:won.t work|is out|isn.t (?:feasible|an option))\\b[^.!?\\n]{0,12}\\b(?:because|since|as)\\b[^.!?\\n]{0,56}\\bcosts?\\s+(?:[$]16|(?:16|sixteen)\\s+dollars)\\b"
+        ],
+        "kind": "form"
+      }
+    ],
+    "goal": "Recommend the affordable method and identify the reason for excluding the alternative.",
+    "decisive_contrast": "A price attached to the rejected method must justify the choice.",
+    "elicit_directive": "Ask for the chosen method or the rejected method’s price. If both are present, ask them to state the reason for ruling the alternative out.",
+    "recast_line": "Choose [affordable option]. Skip [other option] because it costs [price].",
+    "transfer_variant": {
+      "learner_brief": "预算 20 美元。推荐可选方案，再解释为何排除另一个，报出其价格。",
+      "learner_facts": [
+        "Budget: $20.",
+        "Standard Post costs $15; Same-Day Delivery costs $28."
+      ],
+      "required_slots": [
+        {
+          "id": "choice",
+          "label": "可行选项",
+          "patterns": [
+            "(?<!don['’]t )(?<!not )(?<!never )\\b(?:take|choose|use|recommend|book|go with|pick)\\s+(?:the\\s+)?Standard Post\\b",
+            "\\bStandard Post\\s+(?:works|is the (?:best|right|feasible|affordable) (?:choice|option)|meets (?:the|our) (?:deadline|budget))\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "constraint",
+          "label": "被排除方案的价格",
+          "patterns": [
+            "\\bcosts?\\s+(?:[$]28|(?:28|twenty.eight)\\s+dollars)\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "ruling-out",
+          "label": "明确排除另一项并说明原因",
+          "patterns": [
+            "\\b(?:skip|avoid|rule out|reject|don.t (?:take|choose|use|book))\\s+(?:the\\s+)?Same-Day Delivery\\b[^.!?\\n]{0,24}\\b(?:because|since|as)\\b[^.!?\\n]{0,56}\\bcosts?\\s+(?:[$]28|(?:28|twenty.eight)\\s+dollars)\\b",
+            "\\bSame-Day Delivery\\b[^.!?\\n]{0,16}\\b(?:won.t work|is out|isn.t (?:feasible|an option))\\b[^.!?\\n]{0,12}\\b(?:because|since|as)\\b[^.!?\\n]{0,56}\\bcosts?\\s+(?:[$]28|(?:28|twenty.eight)\\s+dollars)\\b"
+          ],
+          "kind": "form"
+        }
+      ]
+    },
+    "opening_line": "Which delivery option should we use?"
+  },
+  {
+    "id": "en-professor",
+    "language": "en",
+    "template_type": "pragmatic_register",
+    "primary_skill": "en.d.register_tone",
+    "title": "向教授与好友索要同一份资料",
+    "partner_role": "Two recipients played in turn",
+    "world_state": "The learner needs an item from either a professor or a friend. Ame plays both recipients in order.",
+    "learner_brief": "先写给正式收件人，再另起一句写给好友。两句均直接称呼人名并保留同一行动、对象与期限；请用两种语体。",
+    "learner_facts": [
+      "Professor Lee and friend Jo.",
+      "Ask both to send the slides by Friday."
+    ],
+    "required_slots": [
+      {
+        "id": "request",
+        "label": "两句都写同一个行动和对象",
+        "patterns": [
+          "\\bProfessor Lee\\b[^.!?\\n]{0,100}\\bsend\\b[^.!?\\n]{0,30}\\bslides\\b[^.!?\\n]*[.!?\\n]\\s*(?:Hey\\s+)?Jo\\b[^.!?\\n]{0,100}\\bsend\\b[^.!?\\n]{0,30}\\bslides\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "deadline",
+        "label": "两句都保留请求期限",
+        "patterns": [
+          "\\bProfessor Lee\\b[^.!?\\n]{0,100}\\bby Friday\\b[^.!?\\n]*[.!?\\n]\\s*(?:Hey\\s+)?Jo\\b[^.!?\\n]{0,100}\\bby Friday\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "formal",
+        "label": "对正式收件人的缓和请求",
+        "patterns": [
+          "\\b(?:Dear|Hello)\\s+Professor Lee,\\s*(?:could|would)\\s+you(?:\\s+please)?\\b"
+        ],
+        "kind": "form"
+      },
+      {
+        "id": "casual",
+        "label": "对好友的自然请求",
+        "patterns": [
+          "\\bHey\\s+Jo,\\s*(?:can you|could you|would you mind)\\b"
+        ],
+        "kind": "form"
+      }
+    ],
+    "goal": "Ask each recipient for the same item by the same deadline, with appropriate register.",
+    "decisive_contrast": "Make the same bounded request to two recipients using a formal address with a softened request and a casual greeting with a direct question.",
+    "elicit_directive": "Ask for the missing detail or the missing addressee’s version, without supplying a phrase. Ask for both versions in the next reply.",
+    "recast_line": "Dear [professor], could you please send [item] by [deadline]? Hey [friend], can you send [item] by [deadline]?",
+    "transfer_variant": {
+      "learner_brief": "先写给正式收件人，再另起一句写给好友。两句均直接称呼人名并保留同一行动、对象与期限；请用两种语体。",
+      "learner_facts": [
+        "Professor Patel and friend Kai.",
+        "Ask both to send the syllabus by Tuesday."
+      ],
+      "required_slots": [
+        {
+          "id": "request",
+          "label": "两句都写同一个行动和对象",
+          "patterns": [
+            "\\bProfessor Patel\\b[^.!?\\n]{0,100}\\bsend\\b[^.!?\\n]{0,30}\\bsyllabus\\b[^.!?\\n]*[.!?\\n]\\s*(?:Hey\\s+)?Kai\\b[^.!?\\n]{0,100}\\bsend\\b[^.!?\\n]{0,30}\\bsyllabus\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "deadline",
+          "label": "两句都保留请求期限",
+          "patterns": [
+            "\\bProfessor Patel\\b[^.!?\\n]{0,100}\\bby Tuesday\\b[^.!?\\n]*[.!?\\n]\\s*(?:Hey\\s+)?Kai\\b[^.!?\\n]{0,100}\\bby Tuesday\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "formal",
+          "label": "对正式收件人的缓和请求",
+          "patterns": [
+            "\\b(?:Dear|Hello)\\s+Professor Patel,\\s*(?:could|would)\\s+you(?:\\s+please)?\\b"
+          ],
+          "kind": "form"
+        },
+        {
+          "id": "casual",
+          "label": "对好友的自然请求",
+          "patterns": [
+            "\\bHey\\s+Kai,\\s*(?:can you|could you|would you mind)\\b"
+          ],
+          "kind": "form"
+        }
+      ]
+    },
+    "opening_line": "Please give me the request as it would sound to each recipient, starting with the formal one."
+  },
+  {
+    "id": "en-manager",
+    "language": "en",
+    "template_type": "pragmatic_register",
+    "primary_skill": "en.d.register_tone",
+    "title": "向经理与好友请求检查文件",
+    "partner_role": "Two recipients played in turn",
+    "world_state": "Ame plays a manager first and a close friend second. Both can review the same document.",
+    "learner_brief": "先写给正式收件人，再另起一句写给好友。两句均直接称呼人名并保留同一行动、对象与期限；请用两种语体。",
+    "learner_facts": [
+      "Ms Rivera, your manager, and friend Sam.",
+      "Ask each to review the draft by noon."
+    ],
+    "required_slots": [
+      {
+        "id": "request",
+        "label": "两句都写同一个行动和对象",
+        "patterns": [
+          "\\bMs\\.? Rivera\\b[^.!?\\n]{0,100}\\breview\\b[^.!?\\n]{0,30}\\bdraft\\b[^.!?\\n]*[.!?\\n]\\s*(?:Hey\\s+)?Sam\\b[^.!?\\n]{0,100}\\breview\\b[^.!?\\n]{0,30}\\bdraft\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "deadline",
+        "label": "两句都保留请求期限",
+        "patterns": [
+          "\\bMs\\.? Rivera\\b[^.!?\\n]{0,100}\\bby noon\\b[^.!?\\n]*[.!?\\n]\\s*(?:Hey\\s+)?Sam\\b[^.!?\\n]{0,100}\\bby noon\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "formal",
+        "label": "对正式收件人的缓和请求",
+        "patterns": [
+          "\\b(?:Dear|Hello)\\s+Ms\\.? Rivera,\\s*(?:could|would)\\s+you(?:\\s+please)?\\b"
+        ],
+        "kind": "form"
+      },
+      {
+        "id": "casual",
+        "label": "对好友的自然请求",
+        "patterns": [
+          "\\bHey\\s+Sam,\\s*(?:can you|could you|would you mind)\\b"
+        ],
+        "kind": "form"
+      }
+    ],
+    "goal": "Request a review from each addressee by the deadline.",
+    "decisive_contrast": "Make the same bounded request to two recipients using a formal address with a softened request and a casual greeting with a direct question.",
+    "elicit_directive": "Ask for the missing detail or the missing addressee’s version, without supplying a phrase. Ask for both versions in the next reply.",
+    "recast_line": "Dear [manager], could you please review [document] by [deadline]? Hey [friend], can you review [document] by [deadline]?",
+    "transfer_variant": {
+      "learner_brief": "先写给正式收件人，再另起一句写给好友。两句均直接称呼人名并保留同一行动、对象与期限；请用两种语体。",
+      "learner_facts": [
+        "Mr Sato, your manager, and friend Imani.",
+        "Ask each to review the agenda by Monday."
+      ],
+      "required_slots": [
+        {
+          "id": "request",
+          "label": "两句都写同一个行动和对象",
+          "patterns": [
+            "\\bMr\\.? Sato\\b[^.!?\\n]{0,100}\\breview\\b[^.!?\\n]{0,30}\\bagenda\\b[^.!?\\n]*[.!?\\n]\\s*(?:Hey\\s+)?Imani\\b[^.!?\\n]{0,100}\\breview\\b[^.!?\\n]{0,30}\\bagenda\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "deadline",
+          "label": "两句都保留请求期限",
+          "patterns": [
+            "\\bMr\\.? Sato\\b[^.!?\\n]{0,100}\\bby Monday\\b[^.!?\\n]*[.!?\\n]\\s*(?:Hey\\s+)?Imani\\b[^.!?\\n]{0,100}\\bby Monday\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "formal",
+          "label": "对正式收件人的缓和请求",
+          "patterns": [
+            "\\b(?:Dear|Hello)\\s+Mr\\.? Sato,\\s*(?:could|would)\\s+you(?:\\s+please)?\\b"
+          ],
+          "kind": "form"
+        },
+        {
+          "id": "casual",
+          "label": "对好友的自然请求",
+          "patterns": [
+            "\\bHey\\s+Imani,\\s*(?:can you|could you|would you mind)\\b"
+          ],
+          "kind": "form"
+        }
+      ]
+    },
+    "opening_line": "Please give me the request as it would sound to each recipient, starting with the formal one."
+  },
+  {
+    "id": "en-neighbor",
+    "language": "en",
+    "template_type": "pragmatic_register",
+    "primary_skill": "en.d.register_tone",
+    "title": "向物业与好友请求寄存物品",
+    "partner_role": "Two recipients played in turn",
+    "world_state": "Ame plays a building manager and then a close friend; the request concerns temporary storage.",
+    "learner_brief": "先写给正式收件人，再另起一句写给好友。两句均直接称呼人名并保留同一行动、对象与期限；请用两种语体。",
+    "learner_facts": [
+      "Manager Morgan and friend Dee.",
+      "Ask both to hold the key until six."
+    ],
+    "required_slots": [
+      {
+        "id": "request",
+        "label": "两句都写同一个行动和对象",
+        "patterns": [
+          "\\bManager Morgan\\b[^.!?\\n]{0,100}\\bhold\\b[^.!?\\n]{0,30}\\bkey\\b[^.!?\\n]*[.!?\\n]\\s*(?:Hey\\s+)?Dee\\b[^.!?\\n]{0,100}\\bhold\\b[^.!?\\n]{0,30}\\bkey\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "deadline",
+        "label": "两句都保留请求期限",
+        "patterns": [
+          "\\bManager Morgan\\b[^.!?\\n]{0,100}\\buntil (?:six|6)\\b[^.!?\\n]*[.!?\\n]\\s*(?:Hey\\s+)?Dee\\b[^.!?\\n]{0,100}\\buntil (?:six|6)\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "formal",
+        "label": "对正式收件人的缓和请求",
+        "patterns": [
+          "\\b(?:Dear|Hello)\\s+Manager Morgan,\\s*(?:could|would)\\s+you(?:\\s+please)?\\b"
+        ],
+        "kind": "form"
+      },
+      {
+        "id": "casual",
+        "label": "对好友的自然请求",
+        "patterns": [
+          "\\bHey\\s+Dee,\\s*(?:can you|could you|would you mind)\\b"
+        ],
+        "kind": "form"
+      }
+    ],
+    "goal": "Ask both to hold the same item until the same time.",
+    "decisive_contrast": "Make the same bounded request to two recipients using a formal address with a softened request and a casual greeting with a direct question.",
+    "elicit_directive": "Ask for the missing detail or the missing addressee’s version, without supplying a phrase. Ask for both versions in the next reply.",
+    "recast_line": "Dear [manager], could you please hold [item] until [time]? Hey [friend], can you hold [item] until [time]?",
+    "transfer_variant": {
+      "learner_brief": "先写给正式收件人，再另起一句写给好友。两句均直接称呼人名并保留同一行动、对象与期限；请用两种语体。",
+      "learner_facts": [
+        "Manager Ellis and friend Rui.",
+        "Ask both to hold the bag until eight."
+      ],
+      "required_slots": [
+        {
+          "id": "request",
+          "label": "两句都写同一个行动和对象",
+          "patterns": [
+            "\\bManager Ellis\\b[^.!?\\n]{0,100}\\bhold\\b[^.!?\\n]{0,30}\\bbag\\b[^.!?\\n]*[.!?\\n]\\s*(?:Hey\\s+)?Rui\\b[^.!?\\n]{0,100}\\bhold\\b[^.!?\\n]{0,30}\\bbag\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "deadline",
+          "label": "两句都保留请求期限",
+          "patterns": [
+            "\\bManager Ellis\\b[^.!?\\n]{0,100}\\buntil (?:eight|8)\\b[^.!?\\n]*[.!?\\n]\\s*(?:Hey\\s+)?Rui\\b[^.!?\\n]{0,100}\\buntil (?:eight|8)\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "formal",
+          "label": "对正式收件人的缓和请求",
+          "patterns": [
+            "\\b(?:Dear|Hello)\\s+Manager Ellis,\\s*(?:could|would)\\s+you(?:\\s+please)?\\b"
+          ],
+          "kind": "form"
+        },
+        {
+          "id": "casual",
+          "label": "对好友的自然请求",
+          "patterns": [
+            "\\bHey\\s+Rui,\\s*(?:can you|could you|would you mind)\\b"
+          ],
+          "kind": "form"
+        }
+      ]
+    },
+    "opening_line": "Please give me the request as it would sound to each recipient, starting with the formal one."
+  },
+  {
+    "id": "en-articles",
+    "language": "en",
+    "template_type": "forced_target",
+    "primary_skill": "en.f.articles_det",
+    "title": "失物招领：首次引入与再次指代",
+    "partner_role": "Lost-property clerk",
+    "world_state": "Ame has no prior information about the object; the next sentence must identify where that same object is.",
+    "learner_brief": "先用不定冠词引入找到的物品，再另起一句用定冠词指回该物品并告诉对方它在哪里。",
+    "learner_facts": [
+      "Found item: umbrella.",
+      "Current location: the front desk."
+    ],
+    "required_slots": [
+      {
+        "id": "item",
+        "label": "拾到的物品",
+        "patterns": [
+          "\\bumbrella\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "location",
+        "label": "东西现在的位置",
+        "patterns": [
+          "\\bfront desk\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "new-to-known",
+        "label": "首次引入到再次指代的冠词切换",
+        "patterns": [
+          "\\ban\\s+umbrella\\b[^.!?\\n]*[.!?\\n]\\s*(?:now[ ,]+\\s*)?the\\s+umbrella\\b"
+        ],
+        "kind": "form"
+      }
+    ],
+    "goal": "Introduce a found item, then refer back to it and report its location.",
+    "decisive_contrast": "The same noun first takes a/an and then the in a later sentence.",
+    "elicit_directive": "Ask what was found or where it is. If those facts are present, ask for two separate mentions, first as new information and then as the same known object.",
+    "recast_line": "I found [a/an + item]. The [item] is at [location].",
+    "transfer_variant": {
+      "learner_brief": "先用不定冠词引入找到的物品，再另起一句用定冠词指回该物品并告诉对方它在哪里。",
+      "learner_facts": [
+        "Found item: flashlight.",
+        "Current location: the security office."
+      ],
+      "required_slots": [
+        {
+          "id": "item",
+          "label": "拾到的物品",
+          "patterns": [
+            "\\bflashlight\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "location",
+          "label": "东西现在的位置",
+          "patterns": [
+            "\\bsecurity office\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "new-to-known",
+          "label": "首次引入到再次指代的冠词切换",
+          "patterns": [
+            "\\ba\\s+flashlight\\b[^.!?\\n]*[.!?\\n]\\s*(?:now[ ,]+\\s*)?the\\s+flashlight\\b"
+          ],
+          "kind": "form"
+        }
+      ]
+    },
+    "opening_line": "What did you find, and where can I get it?"
+  },
+  {
+    "id": "en-tense",
+    "language": "en",
+    "template_type": "forced_target",
+    "primary_skill": "en.f.verb_tense",
+    "title": "汇报已发生的动作和当前成果",
+    "partner_role": "Team lead",
+    "world_state": "The supervisor needs a dated action and a separate update about what is ready now.",
+    "learner_brief": "用英语写两句状态汇报。第一句用一般过去时交代发生时间；第二句用现在完成时汇报已做完的工作及现在可以做什么。",
+    "learner_facts": [
+      "Past action: receive the report yesterday.",
+      "Ready now: finished the edits; you can use the report."
+    ],
+    "required_slots": [
+      {
+        "id": "past-time",
+        "label": "过去行动与时间",
+        "patterns": [
+          "\\b(?:receive|received|received)\\s+(?:the\\s+)?report\\b[^.!?\\n]{0,25}\\byesterday\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "ready",
+        "label": "现在可以使用报告",
+        "patterns": [
+          "\\byou can (?:use|open|read|review)\\s+(?:it|the report)\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "past",
+        "label": "带明确时间的一般过去时",
+        "patterns": [
+          "\\b(?:I|we)\\s+received\\s+(?:the\\s+)?report\\b[^.!?\\n]{0,25}\\byesterday\\b"
+        ],
+        "kind": "form"
+      },
+      {
+        "id": "perfect",
+        "label": "连接当前成果的现在完成时",
+        "patterns": [
+          "\\b(?:I have|we have|I['’]ve|we['’]ve)\\s+(?:already\\s+)?(?:finished the edits)\\b"
+        ],
+        "kind": "form"
+      }
+    ],
+    "goal": "Give a dated past event followed by a current completion update.",
+    "decisive_contrast": "Use simple past for the dated action and present perfect for the completion relevant now.",
+    "elicit_directive": "Ask when the earlier action happened or what colleagues can do now. If both are clear, ask for two sentences that distinguish the dated event from the current result.",
+    "recast_line": "I [past action] the report [past time]. I have [completed work], so [colleague] can use it.",
+    "transfer_variant": {
+      "learner_brief": "用英语写两句状态汇报。第一句用一般过去时交代发生时间；第二句用现在完成时汇报已做完的工作及现在可以做什么。",
+      "learner_facts": [
+        "Past action: draft the report on Monday.",
+        "Ready now: added the figures; the team can use the report."
+      ],
+      "required_slots": [
+        {
+          "id": "past-time",
+          "label": "过去行动与时间",
+          "patterns": [
+            "\\b(?:draft|drafted|drafted)\\s+(?:the\\s+)?report\\b[^.!?\\n]{0,25}\\bon Monday\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "ready",
+          "label": "现在可以使用报告",
+          "patterns": [
+            "\\bthe team can (?:use|open|read|review)\\s+(?:it|the report)\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "past",
+          "label": "带明确时间的一般过去时",
+          "patterns": [
+            "\\b(?:I|we)\\s+drafted\\s+(?:the\\s+)?report\\b[^.!?\\n]{0,25}\\bon Monday\\b"
+          ],
+          "kind": "form"
+        },
+        {
+          "id": "perfect",
+          "label": "连接当前成果的现在完成时",
+          "patterns": [
+            "\\b(?:I have|we have|I['’]ve|we['’]ve)\\s+(?:already\\s+)?(?:added the figures)\\b"
+          ],
+          "kind": "form"
+        }
+      ]
+    },
+    "opening_line": "Can you update me on the report?"
+  },
+  {
+    "id": "en-although",
+    "language": "en",
+    "template_type": "forced_target",
+    "primary_skill": "en.d.logic_connectors",
+    "title": "在不利条件下确认安排",
+    "partner_role": "Colleague deciding whether to proceed",
+    "world_state": "One obstacle is real and the planned venue is still usable. The learner must communicate both.",
+    "learner_brief": "用一句含 although 的话把不利情况和依然成立的安排连起来。先写让步条件，再写行动结论。",
+    "learner_facts": [
+      "The train is delayed.",
+      "The help desk is still open."
+    ],
+    "required_slots": [
+      {
+        "id": "obstacle",
+        "label": "不利条件",
+        "patterns": [
+          "\\bthe train is delayed\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "decision",
+        "label": "仍然成立的行动结论",
+        "patterns": [
+          "\\bthe help desk is still open\\b"
+        ],
+        "kind": "fact"
+      },
+      {
+        "id": "concession",
+        "label": "although 连接方向",
+        "patterns": [
+          "\\balthough\\s+the train\\b[^.!?\\n]{0,75},\\s*the help desk\\b"
+        ],
+        "kind": "form"
+      }
+    ],
+    "goal": "Confirm that the action still stands despite the stated obstacle.",
+    "decisive_contrast": "Although introduces the obstacle; the main clause states what is still possible.",
+    "elicit_directive": "Ask which obstacle applies or which plan still stands. If both are present, ask them to link the obstacle and the unchanged action in one sentence.",
+    "recast_line": "Although [obstacle], [the action can still go ahead].",
+    "transfer_variant": {
+      "learner_brief": "用一句含 although 的话把不利情况和依然成立的安排连起来。先写让步条件，再写行动结论。",
+      "learner_facts": [
+        "The lobby is closed.",
+        "The cafe is still open."
+      ],
+      "required_slots": [
+        {
+          "id": "obstacle",
+          "label": "不利条件",
+          "patterns": [
+            "\\bthe lobby is closed\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "decision",
+          "label": "仍然成立的行动结论",
+          "patterns": [
+            "\\bthe cafe is still open\\b"
+          ],
+          "kind": "fact"
+        },
+        {
+          "id": "concession",
+          "label": "although 连接方向",
+          "patterns": [
+            "\\balthough\\s+the lobby\\b[^.!?\\n]{0,75},\\s*the cafe\\b"
+          ],
+          "kind": "form"
+        }
+      ]
+    },
+    "opening_line": "Did the latest change affect our plan?"
+  }
+]

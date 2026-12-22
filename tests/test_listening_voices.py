@@ -70,7 +70,8 @@ class ListeningVoices(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
             with patch.dict('os.environ', {'LANGPAL_LISTENING_TTS_PYTHON': str(assets / 'python.exe'),
-                                          'LANGPAL_LISTENING_TTS_ASSETS': str(assets)}):
+                                          'LANGPAL_LISTENING_TTS_ASSETS': str(assets),
+                                          'LANGPAL_VOICEVOX_ENGINE': ''}):
                 self.assertEqual(tts.configured('ja').pitch_b, -2.5)
                 self.assertIsNone(tts.configured('en').pitch_b)
                 config = settings.SynthesisSettings()

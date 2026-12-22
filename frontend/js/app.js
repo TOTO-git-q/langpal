@@ -320,9 +320,11 @@
     if (personas.status === 'rejected') toast('角色列表没打开，刷新试试');
     else if (!LP.state.personas.length) switchTab('settings');
     else {
-      // 回到上次的页面
+      // 回到上次的页面，或遵循「打开默认先落今天」督学设置
+      const sup = await fetch('/api/teacher/supervision', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       const last = store.get('lastTab');
-      if (last && last !== 'talk' && document.getElementById('page-' + last) && currentTab === 'talk') switchTab(last);
+      if (sup?.start_on_today && currentTab === 'talk') switchTab('today');
+      else if (last && last !== 'talk' && document.getElementById('page-' + last) && currentTab === 'talk') switchTab(last);
     }
     document.addEventListener('visibilitychange', () => (document.hidden ? stopPolling() : startPolling()));
     if (!document.hidden) startPolling();

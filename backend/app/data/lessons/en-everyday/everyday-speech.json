@@ -1,0 +1,152 @@
+{
+  "id": "everyday-speech",
+  "title": "日常请求、婉拒与确认澄清",
+  "goal": "向对方提出一项明确请求，礼貌拒绝并复述关键信息。",
+  "skill": "speaking",
+  "exam": "英语日常与职场实用主线",
+  "points": [
+    {
+      "id": "target-1",
+      "label": "用适当语气请求"
+    },
+    {
+      "id": "target-2",
+      "label": "明确婉拒并可给替代"
+    },
+    {
+      "id": "target-3",
+      "label": "复述确认"
+    }
+  ],
+  "sources": [
+    {
+      "id": "curriculum",
+      "title": "LangPal 英语日常与职场实用主线课程图谱",
+      "url": "backend/app/data/curriculum/graph_en.json",
+      "used": "en.f.daily_speech_acts 节点界定学习目标。日常请求、婉拒与确认澄清的例句、解说与题目为本课原创。"
+    }
+  ],
+  "cards": [
+    {
+      "id": "table",
+      "type": "table",
+      "title": "一句话先完成一个行动",
+      "cols": [
+        "功能",
+        "说法",
+        "使用场景"
+      ],
+      "rows": [
+        [
+          "请求",
+          "Could you hold the door for a moment?",
+          "给陌生人具体而简短的请求。"
+        ],
+        [
+          "婉拒",
+          "I can’t make it today, but I’m free on Friday.",
+          "明确拒绝当天，同时提供可行替代。"
+        ],
+        [
+          "确认",
+          "Just to confirm, is that Room 14 or Room 40?",
+          "并列容易听错的选项。"
+        ]
+      ]
+    },
+    {
+      "id": "check",
+      "type": "check",
+      "title": "随堂练习",
+      "points": [
+        "target-1",
+        "target-2",
+        "target-3"
+      ],
+      "groups": [
+        {
+          "items": [
+            {
+              "stem": "请陌生人帮你拿一下行李，哪句最合适？",
+              "options": [
+                "Hold this.",
+                "Could you hold this bag for a moment?",
+                "You hold bags."
+              ],
+              "answer": 1,
+              "why": "Could you 加上对象和短暂时长，请求清楚。",
+              "point": "target-1"
+            },
+            {
+              "stem": "听不清 15 还是 50，怎样确认？",
+              "options": [
+                "Okay, thanks.",
+                "Is that fifteen or fifty?",
+                "Why did you say that?"
+              ],
+              "answer": 1,
+              "why": "复述两种可能，便于对方立刻纠正。",
+              "point": "target-3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quiz",
+      "type": "quiz",
+      "title": "场景小测",
+      "minutes": 4,
+      "points": [
+        "target-1",
+        "target-2",
+        "target-3"
+      ],
+      "sets": [
+        {
+          "id": "scenario-a",
+          "groups": [
+            {
+              "items": [
+                {
+                  "stem": "同事邀你周二见面，你周四有空。怎么答？",
+                  "options": [
+                    "I can’t do Tuesday. Would Thursday work?",
+                    "Any time.",
+                    "I don’t care."
+                  ],
+                  "answer": 0,
+                  "why": "交代冲突并提出一个可选时间。",
+                  "point": "target-2"
+                },
+                {
+                  "stem": "请店员留票到六点，怎么说？",
+                  "options": [
+                    "Keep the ticket.",
+                    "Could you hold the ticket until six, please?",
+                    "Tickets are cheap."
+                  ],
+                  "answer": 1,
+                  "why": "明确行为、对象和截止时间。",
+                  "point": "target-1"
+                },
+                {
+                  "stem": "对方说把包留在 entrance。你该怎么问是哪一个入口？",
+                  "options": [
+                    "I have a bag.",
+                    "Do you mean the side entrance or the main entrance?",
+                    "Where is my bag now?"
+                  ],
+                  "answer": 1,
+                  "why": "用两个候选入口消除地点含糊。",
+                  "point": "target-3"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pass": 1
+    }
+  ]
+}

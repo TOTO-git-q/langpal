@@ -1,0 +1,227 @@
+{
+  "id": "everyday-mora",
+  "title": "促音、长音与清浊音辨听",
+  "goal": "按拍数辨听促音和长音，并用清浊对比认出日常词。",
+  "skill": "listening",
+  "exam": "日语生活与职场实用主线",
+  "points": [
+    {
+      "id": "target-1",
+      "label": "听出促音占一拍"
+    },
+    {
+      "id": "target-2",
+      "label": "听出长音占两拍"
+    },
+    {
+      "id": "target-3",
+      "label": "辨别清音和浊音"
+    }
+  ],
+  "sources": [
+    {
+      "id": "curriculum",
+      "title": "LangPal 日语生活与职场实用主线课程图谱",
+      "url": "backend/app/data/curriculum/graph_ja.json",
+      "used": "ja.f.mora_duration 节点界定学习目标。促音、长音与清浊音辨听的例句、解说与题目为本课原创。"
+    }
+  ],
+  "cards": [
+    {
+      "id": "table",
+      "type": "table",
+      "title": "区分时长和辅音",
+      "cols": [
+        "对比",
+        "读法",
+        "听辨线索"
+      ],
+      "rows": [
+        [
+          "切手 / 来て",
+          "きって / きて",
+          "小っ处闭住一拍，再放出 t。"
+        ],
+        [
+          "ビル / ビール",
+          "びる / びーる",
+          "ビール 的「ビー」占两拍；ビル 的「ビ」占一拍。"
+        ],
+        [
+          "天気 / 電気",
+          "てんき / でんき",
+          "开头清音 t 与浊音 d 改变词义。"
+        ]
+      ]
+    },
+    {
+      "id": "check",
+      "type": "check",
+      "title": "随堂练习",
+      "points": [
+        "target-1",
+        "target-2",
+        "target-3"
+      ],
+      "groups": [
+        {
+          "items": [
+            {
+              "stem": "听到的是要买什么？",
+              "options": [
+                "きて（来）",
+                "きって（邮票）",
+                "きいて（听）"
+              ],
+              "answer": 1,
+              "why": "切手的 き·っ·て 中间多一拍。",
+              "point": "target-1"
+            }
+          ],
+          "audio": {
+            "lines": [
+              {
+                "who": "A",
+                "text": "切手を二枚ください。"
+              }
+            ]
+          }
+        },
+        {
+          "items": [
+            {
+              "stem": "说话人要点什么？",
+              "options": [
+                "ビル",
+                "ビール",
+                "ボール"
+              ],
+              "answer": 1,
+              "why": "ビー拖两拍，指啤酒。",
+              "point": "target-2"
+            }
+          ],
+          "audio": {
+            "lines": [
+              {
+                "who": "A",
+                "text": "ビールを一杯お願いします。"
+              }
+            ]
+          }
+        },
+        {
+          "items": [
+            {
+              "stem": "听到的是「天气」还是「电」？",
+              "options": [
+                "でんき（电）",
+                "てんき（天气）",
+                "げんき（健康）"
+              ],
+              "answer": 1,
+              "why": "てんき 以清音 t 开头，でんき 以浊音 d 开头。",
+              "point": "target-3"
+            }
+          ],
+          "audio": {
+            "lines": [
+              {
+                "who": "A",
+                "text": "天気。"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "quiz",
+      "type": "quiz",
+      "title": "场景小测",
+      "minutes": 4,
+      "points": [
+        "target-1",
+        "target-2",
+        "target-3"
+      ],
+      "sets": [
+        {
+          "id": "scenario-a",
+          "groups": [
+            {
+              "items": [
+                {
+                  "stem": "听到的是哪一项？",
+                  "options": [
+                    "さき（先）",
+                    "さっき（刚才）",
+                    "さけ（酒）"
+                  ],
+                  "answer": 1,
+                  "why": "さっき 的 さ 与 き 之间有一拍促音；さき 没有这一拍。",
+                  "point": "target-1"
+                }
+              ],
+              "audio": {
+                "lines": [
+                  {
+                    "who": "A",
+                    "text": "さっき。"
+                  }
+                ]
+              }
+            },
+            {
+              "items": [
+                {
+                  "stem": "对方让你在哪儿等？",
+                  "options": [
+                    "奶奶所在的座位旁",
+                    "阿姨所在的座位旁",
+                    "入口旁"
+                  ],
+                  "answer": 0,
+                  "why": "おばあさん 的「あ」多一拍，对应奶奶辈。",
+                  "point": "target-2"
+                }
+              ],
+              "audio": {
+                "lines": [
+                  {
+                    "who": "A",
+                    "text": "おばあさんの席のそばで待っていて。"
+                  }
+                ]
+              }
+            },
+            {
+              "items": [
+                {
+                  "stem": "对方要你关掉什么？",
+                  "options": [
+                    "天气预报",
+                    "电灯",
+                    "暖气"
+                  ],
+                  "answer": 1,
+                  "why": "電気读 でんき，以浊音 d 开头。",
+                  "point": "target-3"
+                }
+              ],
+              "audio": {
+                "lines": [
+                  {
+                    "who": "A",
+                    "text": "電気を消してください。"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "pass": 1
+    }
+  ]
+}

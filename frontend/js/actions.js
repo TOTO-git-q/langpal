@@ -54,6 +54,22 @@
           label = '▶ 上课';
           await LP.lesson.start(LP.state.chatMain?.language);
           break;
+        case 'daily':
+          label = '▶ 今日领学';
+          await LP.teacherUI?.runCurrentStep(LP.state.chatMain?.language);
+          break;
+        case 'diagnostic':
+          label = '▶ 9 分钟摸底';
+          await LP.teacherUI?.openDiagnostic(LP.state.chatMain?.language);
+          break;
+        case 'fluency':
+          label = '▶ 流利度练习';
+          await LP.teacherUI?.openFluency(LP.state.chatMain?.language);
+          break;
+        case 'tblt':
+          label = '▶ 微任务对话';
+          await LP.teacherUI?.startTblt(LP.state.chatMain?.language);
+          break;
         case 'listen': {
           label = '▶ 听力';
           await switchPage('listening');

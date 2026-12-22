@@ -65,6 +65,7 @@
     const page = el('section', '', 'lt');
     const head = el('header', '', 'lt-head');
     head.append(el('h1', '今天', 'lt-title'), languageChips(() => void refresh()));
+    const conductorSlot = el('div', '', 'td-conductor-slot');
     const steps = el('div', '', 'lt-steps');
     // 上课：单独一行，点了去「学习 › 课程」上下一节（下一节由课程总览给）
     const lessonRow = el('div', '', 'lt-lesson');
@@ -76,7 +77,7 @@
     const done = el('p', '', 'lt-done');
     done.hidden = true;
     done.append(el('span', '✓', 'lt-done-mark'), el('span', '今天的都做完了'));
-    page.append(head, done, steps, lessonRow, stats);
+    page.append(head, conductorSlot, done, steps, lessonRow, stats);
     root.append(page);
     root.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Enter' || ev.target.closest('button, a, input, textarea, select, summary')) return;
@@ -102,6 +103,7 @@
       const allDone = list.length > 0 && !next;
       page.classList.toggle('all-done', allDone);
       done.hidden = !allDone;
+      if (LP.teacherUI?.mountConductor) void LP.teacherUI.mountConductor(conductorSlot, language, () => void refresh());
       const shown = await paintStats(stats.querySelector('.lt-stats-body'), language, () => mine === ticket);
       if (mine === ticket) stats.hidden = !shown;
     }
@@ -160,6 +162,7 @@
     }
 
     document.addEventListener('lp:learning-language', () => void refresh());
+    document.addEventListener('lp:teacher-updated', () => { if (root.classList.contains('active')) void refresh(); });
     void refresh();
     return { refresh };
   }
@@ -310,23 +313,35 @@
       const box = el('article', '', 'rv2-card rv2-' + card.kind);
       box.tabIndex = -1;
       const front = el('div', '', 'rv2-front');
-      if (card.kind === 'vocab' || card.kind === 'pattern') {
-        if (card.sentence) front.append(sentence(card.sentence));
-        else front.append(el('p', card.meaning || card.explanation || '', 'rv2-prompt'));
-        if (card.kind === 'vocab' && card.sentence && card.hint) front.append(el('span', card.hint + '…', 'rv2-hint'));
-        if (card.kind === 'pattern' && card.translation) front.append(el('span', card.translation, 'rv2-hint'));
+      if (card.kind === 'vocab' || card.kind === 'pattern' || card.kind === 'writing_fix') {
+        if (card.kind === 'writing_fix') {
+          if (card.title) front.append(el('h3', card.title + ' · 作文改错', 'rv2-title'));
+          front.append(el('p', card.sentence || '', 'rv2-sentence'));
+          if (card.hint) front.append(el('span', '规则提示：' + card.hint, 'rv2-hint'));
+        } else {
+          if (card.sentence) front.append(sentence(card.sentence));
+          else front.append(el('p', card.meaning || card.explanation || '', 'rv2-prompt'));
+          if (card.kind === 'vocab' && card.sentence && card.hint) front.append(el('span', card.hint + '…', 'rv2-hint'));
+          if (card.kind === 'pattern' && card.translation) front.append(el('span', card.translation, 'rv2-hint'));
+        }
         box.append(front);
         if (!revealed) {
           const flip = button('翻面', () => void reveal({}), 'rv2-flip');
           flip.append(el('kbd', '空格'));
           box.append(flip, button('想不起来', () => void reveal({ gave_up: true }), 'rv2-giveup'));
         } else box.append(back(), rating());
-      } else if (card.kind === 'vocab_produce') {
-        front.append(el('p', card.meaning || '', 'rv2-prompt'));
-        if (card.sentence) front.append(sentence(card.sentence));
+      } else if (card.kind === 'vocab_produce' || (card.kind === 'course_q' && card.question_type === 'blank')) {
+        if (card.kind === 'course_q') {
+          if (card.title) front.append(el('h3', card.title, 'rv2-title'));
+          if (card.paragraph) { const para = el('blockquote', card.paragraph, 'rv2-para'); para.lang = card.language; front.append(para); }
+          front.append(el('p', card.question || '', 'rv2-question'));
+        } else {
+          front.append(el('p', card.meaning || '', 'rv2-prompt'));
+          if (card.sentence) front.append(sentence(card.sentence));
+        }
         box.append(front);
         const input = el('input', '', 'rv2-type');
-        input.lang = card.language; input.autocomplete = 'off'; input.spellcheck = false; input.setAttribute('aria-label', '打出这个词');
+        input.lang = card.language; input.autocomplete = 'off'; input.spellcheck = false; input.setAttribute('aria-label', '写出答案');
         if (revealed) { input.value = revealed.answer || ''; input.disabled = true; input.classList.add(revealed.correct ? 'ok' : 'bad'); }
         box.append(input);
         if (!revealed) {
@@ -335,10 +350,10 @@
           requestAnimationFrame(() => input.focus());
         } else box.append(back(), verdict());
       } else {
-        // reading_q / listening_q：选一个
+        // reading_q / listening_q / course_q (choice)：选一个
         front.append(el('h3', card.title || '', 'rv2-title'));
         if (card.kind === 'listening_q' && card.audio) front.append(clipPlayer(card));
-        if (card.kind === 'reading_q' && card.paragraph) {
+        if ((card.kind === 'reading_q' || card.kind === 'course_q') && card.paragraph) {
           const para = el('blockquote', '', 'rv2-para rv2-passage'); para.lang = card.language;
           for (const p of String(card.paragraph).split(/\n+/).map((x) => x.trim()).filter(Boolean)) para.append(el('p', p));
           front.append(para);
@@ -379,7 +394,18 @@
         const name = el('strong', b.pattern || '', 'rv2-word'); name.lang = card.language;
         box.append(name, el('p', b.explanation || '', 'rv2-meaning'));
         if (b.example) { const p = el('p', b.example, 'rv2-example'); p.lang = card.language; box.append(p); }
+      } else if (card.kind === 'writing_fix') {
+        const cmp = el('div', '', 'rv2-fix-compare');
+        const fromEl = el('div', b.original || '', 'rv2-fix-from'); fromEl.lang = card.language;
+        const toEl = el('div', b.better || '', 'rv2-fix-to'); toEl.lang = card.language;
+        cmp.append(fromEl, toEl);
+        box.append(cmp);
+        if (b.rule) box.append(el('p', b.rule, 'rv2-meaning'));
       } else {
+        if (card.kind === 'course_q' && Array.isArray(b.accept) && b.accept.length) {
+          const ans = el('strong', b.accept.join(' / '), 'rv2-word'); ans.lang = card.language;
+          box.append(ans);
+        }
         if (b.explanation) box.append(el('p', b.explanation, 'rv2-meaning'));
         if (b.quote) { const q = el('blockquote', b.quote, 'rv2-para'); q.lang = card.language; box.append(q); }
         for (const line of b.evidence || []) { const q = el('blockquote', (line.speaker ? line.speaker + ' · ' : '') + line.text, 'rv2-para'); q.lang = card.language; box.append(q); }
@@ -487,10 +513,11 @@
     document.addEventListener('keydown', (ev) => {
       if (!root.classList.contains('active') || !card || ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
       if (ev.target.matches?.('input:not([disabled]), textarea')) return;
-      const self = card.kind === 'vocab' || card.kind === 'pattern';
+      const self = card.kind === 'vocab' || card.kind === 'pattern' || card.kind === 'writing_fix';
+      const typed = card.kind === 'vocab_produce' || (card.kind === 'course_q' && card.question_type === 'blank');
       if (ev.key === ' ' && self && !revealed) { ev.preventDefault(); void reveal({}); }
       else if (/^[1-4]$/.test(ev.key) && self && revealed) { ev.preventDefault(); const b = stage.querySelector('.rv2-rate.r' + ev.key); if (!b?.disabled) void grade({ rating: Number(ev.key) }); }
-      else if (/^[1-9]$/.test(ev.key) && !self && card.kind !== 'vocab_produce' && !revealed) { const i = Number(ev.key) - 1; if (i < (card.options || []).length) { ev.preventDefault(); void reveal({ answer: i }); } }
+      else if (/^[1-9]$/.test(ev.key) && !self && !typed && !revealed) { const i = Number(ev.key) - 1; if (i < (card.options || []).length) { ev.preventDefault(); void reveal({ answer: i }); } }
       else if (ev.key === 'Enter' && !self && revealed) { ev.preventDefault(); void grade({}); }
     });
     // 离开复习页：停掉卡上的录音，结束这次会话

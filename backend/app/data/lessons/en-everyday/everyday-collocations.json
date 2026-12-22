@@ -1,0 +1,168 @@
+{
+  "id": "everyday-collocations",
+  "title": "高频动宾与介词搭配纠偏",
+  "goal": "从便条和聊天中识别高频搭配，读准动作、责任和后续事项。",
+  "skill": "reading",
+  "exam": "英语日常与职场实用主线",
+  "points": [
+    {
+      "id": "target-1",
+      "label": "识别动宾搭配"
+    },
+    {
+      "id": "target-2",
+      "label": "识别支配介词"
+    }
+  ],
+  "sources": [
+    {
+      "id": "curriculum",
+      "title": "LangPal 英语日常与职场实用主线课程图谱",
+      "url": "backend/app/data/curriculum/graph_en.json",
+      "used": "en.f.collocations 节点界定学习目标。高频动宾与介词搭配纠偏的例句、解说与题目为本课原创。"
+    }
+  ],
+  "cards": [
+    {
+      "id": "facts",
+      "type": "facts",
+      "title": "先掌握规则",
+      "rows": [
+        {
+          "k": "整块记动作",
+          "v": "读到 make a reservation 或 meet a deadline 时，先把动词和宾语当成一个意思单元。",
+          "src": "curriculum"
+        },
+        {
+          "k": "介词是关系信号",
+          "v": "区分 responsible for（负责）和 available for（可参与或可用于）。",
+          "src": "curriculum"
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "type": "table",
+      "title": "读懂动作和归属",
+      "cols": [
+        "语块",
+        "英文便条",
+        "信息"
+      ],
+      "rows": [
+        [
+          "make a decision",
+          "We’ll make a decision by noon.",
+          "中午之前做决定。"
+        ],
+        [
+          "take notes",
+          "Please take notes during the briefing.",
+          "在简报时做记录。"
+        ],
+        [
+          "follow up on",
+          "Can you follow up on the invoice?",
+          "跟进这张发票。"
+        ],
+        [
+          "responsible for",
+          "Kim is responsible for stock checks.",
+          "Kim 负责盘点。"
+        ]
+      ]
+    },
+    {
+      "id": "check",
+      "type": "check",
+      "title": "随堂练习",
+      "points": [
+        "target-1",
+        "target-2"
+      ],
+      "groups": [
+        {
+          "items": [
+            {
+              "stem": "make a reservation 表示什么？",
+              "options": [
+                "取消一笔付款",
+                "预订",
+                "撰写留言"
+              ],
+              "answer": 1,
+              "why": "make a reservation 是做预订。",
+              "point": "target-1"
+            },
+            {
+              "stem": "The fee depends ___ the delivery date.",
+              "options": [
+                "at",
+                "on",
+                "to"
+              ],
+              "answer": 1,
+              "why": "depend on 表示取决于。",
+              "point": "target-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quiz",
+      "type": "quiz",
+      "title": "场景小测",
+      "minutes": 4,
+      "points": [
+        "target-1",
+        "target-2"
+      ],
+      "sets": [
+        {
+          "id": "scenario-a",
+          "groups": [
+            {
+              "items": [
+                {
+                  "stem": "Can we meet the deadline? 问的是？",
+                  "options": [
+                    "能否按时交付",
+                    "能否约见客户",
+                    "能否延长营业时间"
+                  ],
+                  "answer": 0,
+                  "why": "meet a deadline 意思是如期完成。",
+                  "point": "target-1"
+                },
+                {
+                  "stem": "补全 Please follow up ___ the invoice tomorrow.",
+                  "options": [
+                    "for",
+                    "at",
+                    "on"
+                  ],
+                  "answer": 2,
+                  "why": "follow up on 后接要跟进的事项。",
+                  "point": "target-2"
+                },
+                {
+                  "stem": "Which line means 「休息一下」?",
+                  "options": [
+                    "Let’s do a break.",
+                    "Let’s have a break.",
+                    "Let’s give a break."
+                  ],
+                  "answer": 1,
+                  "why": "have a break 或 take a break 都表示休息一下。",
+                  "point": "target-1"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pass": 1
+    }
+  ]
+}

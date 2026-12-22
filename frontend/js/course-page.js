@@ -224,20 +224,40 @@
             foot.append(box);
           }
         }
-        if (!practice) {
-          const following = nextLesson(view.lesson_id);
-          if (following) {
-            const go = h('button', 'cp-primary', '下一课　' + title(following));
-            go.type = 'button'; go.onclick = () => enter({ kind: 'lesson', id: following, part: partOf(following) }, go);
-            foot.append(go);
+          if (!practice) {
+            if (view.mode === 'pretest' && view.study_cards?.length && !(view.result?.passed)) {
+              const study = h('section', 'cp-pretest-study');
+              study.append(h('h2', '', '先测未通关 · 展开本课讲义重点看'));
+              const subMap = new Map();
+              LP.lessonCards.sync(study, subMap, { ...view, cards: view.study_cards });
+              foot.append(study);
+            }
+            const bar = h('div', 'cp-pretest-bar');
+            const askAme = h('button', '', '问糖糖刚才这课的错题');
+            askAme.type = 'button';
+            askAme.onclick = () => {
+              LP.appShell.switchTab('talk');
+              const inp = document.getElementById('jine-input');
+              if (inp) {
+                inp.value = '我刚做完《' + (view.title || view.lesson_id) + '》，帮我用最简单的人话讲一下刚才最容易错的那个点。';
+                inp.focus();
+              }
+            };
+            bar.append(askAme);
+            const following = nextLesson(view.lesson_id);
+            if (following) {
+              const go = h('button', 'cp-primary', '下一课　' + title(following));
+              go.type = 'button'; go.onclick = () => enter({ kind: 'lesson', id: following, part: partOf(following) }, go);
+              bar.append(go);
+            }
+            const part = open.part;
+            if (part.practice) {
+              const practise = h('button', '', '再练一道 · ' + part.practice.title);
+              practise.type = 'button'; practise.onclick = () => enter({ kind: 'practice', id: part.practice.lesson, part }, practise);
+              bar.append(practise);
+            }
+            foot.append(bar);
           }
-          const part = open.part;
-          if (part.practice) {
-            const practise = h('button', '', '练习　' + part.practice.title);
-            practise.type = 'button'; practise.onclick = () => enter({ kind: 'practice', id: part.practice.lesson, part }, practise);
-            foot.append(practise);
-          }
-        }
       }
     }
 

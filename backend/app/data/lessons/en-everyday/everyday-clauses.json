@@ -1,0 +1,170 @@
+{
+  "id": "everyday-clauses",
+  "title": "长定语与状语从句快速拆解",
+  "goal": "先读出主句动作，再判断修饰对象与动作发生的条件。",
+  "skill": "reading",
+  "exam": "英语日常与职场实用主线",
+  "points": [
+    {
+      "id": "target-1",
+      "label": "抽出主句骨架"
+    },
+    {
+      "id": "target-2",
+      "label": "定位被修饰的名词"
+    },
+    {
+      "id": "target-3",
+      "label": "判断状语从句作用"
+    }
+  ],
+  "sources": [
+    {
+      "id": "curriculum",
+      "title": "LangPal 英语日常与职场实用主线课程图谱",
+      "url": "backend/app/data/curriculum/graph_en.json",
+      "used": "en.f.clause_roles 节点界定学习目标。长定语与状语从句快速拆解的例句、解说与题目为本课原创。"
+    }
+  ],
+  "cards": [
+    {
+      "id": "steps",
+      "type": "steps",
+      "title": "三步拆句",
+      "steps": [
+        {
+          "t": "圈入口",
+          "d": "标记 who/that/which、if、once 等入口。"
+        },
+        {
+          "t": "抽主干",
+          "d": "暂时跳过从句，找到主句的主语和谓语。"
+        },
+        {
+          "t": "还原关系",
+          "d": "把修饰语接回名词，或用状语回答何时、何因、何条件。"
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "type": "table",
+      "title": "相似字串，位置决定关系",
+      "cols": [
+        "句子",
+        "主干",
+        "从句作用"
+      ],
+      "rows": [
+        [
+          "The printer that arrived on Monday is upstairs.",
+          "The printer is upstairs.",
+          "that 从句说明是哪台打印机。"
+        ],
+        [
+          "The office will reopen once the repairs are complete.",
+          "The office will reopen.",
+          "once 从句表示重开的时间条件。"
+        ]
+      ]
+    },
+    {
+      "id": "check",
+      "type": "check",
+      "title": "随堂练习",
+      "points": [
+        "target-1",
+        "target-2",
+        "target-3"
+      ],
+      "groups": [
+        {
+          "items": [
+            {
+              "stem": "下句的主干动作是什么？",
+              "options": [
+                "The booking needs approval.",
+                "The front desk called.",
+                "The changes arrived."
+              ],
+              "answer": 0,
+              "why": "that 从句只修饰 booking。",
+              "point": "target-1"
+            },
+            {
+              "stem": "that 从句修饰哪个词？",
+              "options": [
+                "approval",
+                "booking",
+                "desk"
+              ],
+              "answer": 1,
+              "why": "that 紧跟 booking，给出该预订的识别信息。",
+              "point": "target-2"
+            }
+          ],
+          "text": "The booking that the front desk changed needs approval.",
+          "look": "passage"
+        }
+      ]
+    },
+    {
+      "id": "quiz",
+      "type": "quiz",
+      "title": "场景小测",
+      "minutes": 4,
+      "points": [
+        "target-1",
+        "target-2",
+        "target-3"
+      ],
+      "sets": [
+        {
+          "id": "scenario-a",
+          "groups": [
+            {
+              "items": [
+                {
+                  "stem": "通知说什么将发生？",
+                  "options": [
+                    "The keys will be replaced.",
+                    "The tenants should call the office.",
+                    "The office will text the tenants."
+                  ],
+                  "answer": 2,
+                  "why": "主语 The office 的谓语是 will text。",
+                  "point": "target-1"
+                },
+                {
+                  "stem": "who 从句用来识别谁？",
+                  "options": [
+                    "tenants",
+                    "keys",
+                    "office"
+                  ],
+                  "answer": 0,
+                  "why": "who 紧跟 tenants。",
+                  "point": "target-2"
+                },
+                {
+                  "stem": "when 从句交代什么？",
+                  "options": [
+                    "为什么给住户新钥匙",
+                    "何时发短信",
+                    "谁将维修电梯"
+                  ],
+                  "answer": 1,
+                  "why": "when 引出短信动作的发生时点。",
+                  "point": "target-3"
+                }
+              ],
+              "text": "The office will text the tenants who requested new keys when the keys are ready.",
+              "look": "notice"
+            }
+          ]
+        }
+      ],
+      "pass": 1
+    }
+  ]
+}

@@ -46,6 +46,9 @@ class DPAPIStore:
         self._check()
         if self._root is not None:
             return Path(self._root)
+        env_dir = (os.environ.get('LANGPAL_SIWC_DIR') or '').strip()
+        if env_dir:
+            return Path(env_dir)
         return Path(os.environ['LOCALAPPDATA']) / 'LangPal' / 'siwc'
 
     def _crypto(self):

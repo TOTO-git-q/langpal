@@ -1,4 +1,4 @@
-"""课程管家：对话、附件、提案的预览/应用/撤销。模型可选 Claude / DeepSeek（DSH）/ ChatGPT，默认跟随主聊天引擎。仅本机访问。"""
+"""课程管家：对话、附件、提案的预览/应用/撤销。模型可选 Google / ChatGPT，默认跟随主聊天引擎。仅本机访问。"""
 import asyncio
 from typing import Literal
 
@@ -25,7 +25,7 @@ class Conversation(agent.Strict):
 
 class Plan(agent.Strict):
     # 不传或 'main' = 跟随主聊天引擎；也可以每轮单独选一家。不会自动换到别家。
-    provider: Literal['main', 'claude', 'deepseek', 'chatgpt'] | None = None
+    provider: Literal['main', 'google', 'chatgpt'] | None = None
     message: str = Field(default="", max_length=2000)
     preferences: dict[str, str] = Field(default_factory=dict, max_length=2)
     previous: list[Turn] = Field(default_factory=list, max_length=3)

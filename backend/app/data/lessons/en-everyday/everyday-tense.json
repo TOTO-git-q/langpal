@@ -1,0 +1,169 @@
+{
+  "id": "everyday-tense",
+  "title": "叙述与职场常用时态一致性",
+  "goal": "根据已经结束的时间点和仍然相关的结果，选择时态并清楚切换。",
+  "skill": "writing",
+  "exam": "英语日常与职场实用主线",
+  "points": [
+    {
+      "id": "target-1",
+      "label": "已结束的时间用一般过去时"
+    },
+    {
+      "id": "target-2",
+      "label": "交代与现在有关的结果"
+    },
+    {
+      "id": "target-3",
+      "label": "保持清楚的时间轴"
+    }
+  ],
+  "sources": [
+    {
+      "id": "curriculum",
+      "title": "LangPal 英语日常与职场实用主线课程图谱",
+      "url": "backend/app/data/curriculum/graph_en.json",
+      "used": "en.f.verb_tense 节点界定学习目标。叙述与职场常用时态一致性的例句、解说与题目为本课原创。"
+    }
+  ],
+  "cards": [
+    {
+      "id": "facts",
+      "type": "facts",
+      "title": "先掌握规则",
+      "rows": [
+        {
+          "k": "过去时间锚",
+          "v": "yesterday、last Friday 等已结束的时间状语通常搭配一般过去时。",
+          "src": "curriculum"
+        },
+        {
+          "k": "关联目前",
+          "v": "现在完成时可用于汇报已经产生的当前结果，或尚未结束的时间段内的经历。",
+          "src": "curriculum"
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "type": "table",
+      "title": "按时间轴组织状态汇报",
+      "cols": [
+        "用途",
+        "英文",
+        "提示"
+      ],
+      "rows": [
+        [
+          "发生在过去",
+          "We submitted the form on Monday.",
+          "on Monday 锁定过去事件。"
+        ],
+        [
+          "报告现状",
+          "We have received the approval, so we can start.",
+          "批准已经到手，可以开工。"
+        ],
+        [
+          "过去参照点之前",
+          "By the time she called, I had sent the file.",
+          "先发送，再接到电话。"
+        ]
+      ]
+    },
+    {
+      "id": "check",
+      "type": "check",
+      "title": "随堂练习",
+      "points": [
+        "target-1",
+        "target-2",
+        "target-3"
+      ],
+      "groups": [
+        {
+          "items": [
+            {
+              "stem": "补全 At 9 yesterday, we ___ the supplier.",
+              "options": [
+                "have called",
+                "called",
+                "call"
+              ],
+              "answer": 1,
+              "why": "yesterday 给出已结束的过去时间。",
+              "point": "target-1"
+            },
+            {
+              "stem": "报告可立即使用的结果：I ___ the access code, so you can sign in now.",
+              "options": [
+                "have reset",
+                "reset it yesterday",
+                "will reset"
+              ],
+              "answer": 0,
+              "why": "have reset 对应现在能登录的结果。",
+              "point": "target-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quiz",
+      "type": "quiz",
+      "title": "场景小测",
+      "minutes": 4,
+      "points": [
+        "target-1",
+        "target-2",
+        "target-3"
+      ],
+      "sets": [
+        {
+          "id": "scenario-a",
+          "groups": [
+            {
+              "items": [
+                {
+                  "stem": "补全 I ___ the return label last night.",
+                  "options": [
+                    "printed",
+                    "have printed",
+                    "print"
+                  ],
+                  "answer": 0,
+                  "why": "last night 锚定已经结束的过去。",
+                  "point": "target-1"
+                },
+                {
+                  "stem": "今天尚在工作中：So far today, we ___ three orders.",
+                  "options": [
+                    "ship tomorrow",
+                    "have shipped",
+                    "had shipped"
+                  ],
+                  "answer": 1,
+                  "why": "so far today 将完成数量连接到仍未结束的今天。",
+                  "point": "target-2"
+                },
+                {
+                  "stem": "哪句最清楚地说明先上传、后开会？",
+                  "options": [
+                    "When the meeting started, I had already uploaded the slides.",
+                    "Before I uploaded the slides, the meeting started.",
+                    "I will upload the slides when the meeting starts."
+                  ],
+                  "answer": 0,
+                  "why": "had already uploaded 把上传放在过去的开会时间之前。",
+                  "point": "target-3"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pass": 1
+    }
+  ]
+}

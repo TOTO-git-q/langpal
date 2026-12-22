@@ -1,0 +1,214 @@
+{
+  "id": "everyday-phonology",
+  "title": "重音弱读与连读辨音",
+  "goal": "听出对比重音纠正的内容，并从连续语流中恢复虚词与词界。",
+  "skill": "listening",
+  "exam": "英语日常与职场实用主线",
+  "points": [
+    {
+      "id": "target-1",
+      "label": "定位被纠正的信息"
+    },
+    {
+      "id": "target-2",
+      "label": "恢复弱读虚词与词界"
+    }
+  ],
+  "sources": [
+    {
+      "id": "curriculum",
+      "title": "LangPal 英语日常与职场实用主线课程图谱",
+      "url": "backend/app/data/curriculum/graph_en.json",
+      "used": "en.f.phonology_stress 节点界定学习目标。重音弱读与连读辨音的例句、解说与题目为本课原创。"
+    }
+  ],
+  "cards": [
+    {
+      "id": "table",
+      "type": "table",
+      "title": "把耳朵放在信息变化上",
+      "cols": [
+        "场景",
+        "例句",
+        "听什么"
+      ],
+      "rows": [
+        [
+          "纠正对象",
+          "Did you call Maya? — I called Leo.",
+          "Leo 是问答间发生变化的部分，通常承载对比重音。"
+        ],
+        [
+          "虚词弱读",
+          "I can meet at eight.",
+          "非重读 can 常读 /kən/；at 常读 /ət/。肯定回答里的 can 也能重读。"
+        ],
+        [
+          "跨词连读",
+          "Send it in.",
+          "词尾辅音可以接到下一个元音上；先找 send 与 in，再恢复中间的 it。"
+        ]
+      ]
+    },
+    {
+      "id": "check",
+      "type": "check",
+      "title": "随堂练习",
+      "points": [
+        "target-1",
+        "target-2"
+      ],
+      "groups": [
+        {
+          "items": [
+            {
+              "stem": "对方纠正的是哪项？",
+              "options": [
+                "地点",
+                "日期",
+                "交通方式"
+              ],
+              "answer": 1,
+              "why": "Tuesday 与问题中的 Thursday 构成对比。",
+              "point": "target-1"
+            }
+          ],
+          "audio": {
+            "lines": [
+              {
+                "who": "A",
+                "text": "Is the drill on Thursday?"
+              },
+              {
+                "who": "B",
+                "text": "No, it’s on Tuesday."
+              }
+            ]
+          }
+        },
+        {
+          "items": [
+            {
+              "stem": "订位需要几个人的位置？",
+              "options": [
+                "一个",
+                "两个",
+                "四个"
+              ],
+              "answer": 1,
+              "why": "for two 中 for 是介词，two 才是人数。",
+              "point": "target-2"
+            }
+          ],
+          "audio": {
+            "lines": [
+              {
+                "who": "A",
+                "text": "Can we book a table for two?"
+              },
+              {
+                "who": "B",
+                "text": "Sure. What time?"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "quiz",
+      "type": "quiz",
+      "title": "场景小测",
+      "minutes": 4,
+      "points": [
+        "target-1",
+        "target-2"
+      ],
+      "sets": [
+        {
+          "id": "scenario-a",
+          "groups": [
+            {
+              "items": [
+                {
+                  "stem": "说话人纠正了哪个信息？",
+                  "options": [
+                    "送达地点改成前台",
+                    "送达时间改成一点",
+                    "物品改为纸箱"
+                  ],
+                  "answer": 0,
+                  "why": "at the front desk 与 upstairs 对比，时间和物品不变。",
+                  "point": "target-1"
+                }
+              ],
+              "audio": {
+                "lines": [
+                  {
+                    "who": "A",
+                    "text": "Shall I leave the folder upstairs at one?"
+                  },
+                  {
+                    "who": "B",
+                    "text": "Leave it at the front desk at one."
+                  }
+                ]
+              }
+            },
+            {
+              "items": [
+                {
+                  "stem": "对方原话要求做什么？",
+                  "options": [
+                    "把车开走",
+                    "把它关掉",
+                    "把它打开"
+                  ],
+                  "answer": 1,
+                  "why": "Turn it off 中 turn、it、off 紧接着读，off 表示关掉。",
+                  "point": "target-2"
+                }
+              ],
+              "audio": {
+                "lines": [
+                  {
+                    "who": "A",
+                    "text": "Is the fan still on?"
+                  },
+                  {
+                    "who": "B",
+                    "text": "Yes. Please turn it off."
+                  }
+                ]
+              }
+            },
+            {
+              "items": [
+                {
+                  "stem": "听到的是哪一句？",
+                  "options": [
+                    "I can lend you a pen.",
+                    "I lent you a pen.",
+                    "Can you lend me a pen?"
+                  ],
+                  "answer": 0,
+                  "why": "I can lend you 里 can 常弱读，后接原形 lend。",
+                  "point": "target-2"
+                }
+              ],
+              "audio": {
+                "lines": [
+                  {
+                    "who": "A",
+                    "text": "I can lend you a pen."
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "pass": 1
+    }
+  ]
+}

@@ -178,6 +178,8 @@ def _speaking(conn, language):
 
 
 def today(conn, language) -> dict:
+    from . import daily
+
     start = _day_start()
     week = _day_start(6)
     summary = cards.summary(conn, language)
@@ -207,4 +209,11 @@ def today(conn, language) -> dict:
     steps.append({"kind": "output", "done": bool(chatted) or lesson_today,
                   "target": {"lesson": overview["next"], "words": words, "speaking_debts": debts,
                              "last_lesson": {"id": lesson.get("id"), "date": lesson.get("date")} if lesson else None}})
-    return {"language": language, "date": clock.today(), "steps": steps}
+    date = clock.today()
+    plan = daily.compute_steps(conn, language)
+    current = plan["current_step"]
+    return {"language": language, "date": date, "steps": steps, "daily": {
+        "done": plan["progress"]["done"], "total": plan["progress"]["total"],
+        "estimated_minutes": plan["estimated_minutes"], "all_done": plan["all_done"],
+        "needs_diagnostic": plan["needs_diagnostic"], "next_title": current["title"] if current else None,
+    }}

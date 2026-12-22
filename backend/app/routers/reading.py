@@ -17,7 +17,7 @@ from ..services import languages, reading, reading_errors, reading_format_settin
 from .reading_sources import private_fetch_allowed
 from contextlib import closing
 from ..db import get_conn
-from ..services.learning import insights, store
+from ..services.learning import graph, insights, store, ulm
 
 router = APIRouter(prefix="/reader", tags=["reading"], dependencies=[Depends(same_origin)])
 Language = languages.LanguageTag
@@ -584,6 +584,7 @@ def submit(ident: str, body: ReadingSubmission):
         raise HTTPException(422, str(error)) from None
     _finished(ident, result["correct"], len(result["items"]))
     with closing(get_conn()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
         _record_reading(conn, ident, body, result)
     return result
 
@@ -605,9 +606,23 @@ def _record_reading(conn, ident, body, result):
         (row["language"], *keys)).fetchone()[0]
     items = [{"type": item.get("skill"), "correct": picked == item["answer"]}
              for picked, item in zip(body.choices, result["items"])]
-    store.record_event(conn, "reading", row["language"], ident, {
+    lang, words = row["language"], payload.get("words")
+    store.record_event(conn, "reading", lang, ident, {
         "title": row["title"], "correct": result["correct"], "total": len(result["items"]),
-        "words": payload.get("words"), "lookups": lookups, "items": items})
+        "words": words, "lookups": lookups, "items": items})
+    try:
+        lookup_rate = lookups / words if words else 0.0
+        ulm.record_phase(conn, language=lang, strand="input" if lookup_rate <= 0.05 else "form",
+                         activity="reading", active_seconds=max(60, int((words or 200) / 3)), ref=ident)
+        for idx, item in enumerate(items):
+            if skill_id := graph.resolve_type_skill(lang, "reading", item["type"]):
+                correct = bool(item["correct"])
+                ulm.record_opportunity(
+                    conn, opp_id=f"reading:{ident}:{idx}", language=lang, skill_id=skill_id, source="reading",
+                    outcome=correct, assistance="independent" if lookup_rate <= 0.08 else "assisted",
+                    error_bucket="lexical_gap" if not correct and lookup_rate > 0.08 else None)
+    except Exception:
+        logging.getLogger(__name__).warning("Could not record reading evidence", exc_info=True)
     store.sync(conn)  # the missed questions become review cards right away
 
 

@@ -1,7 +1,7 @@
 """Tables, settings and the one-way sync that turns saved items into review cards.
 
 `sync(conn)` is idempotent and cheap: it creates a card for every saved word, pattern,
-reading mistake and listening mistake that has none, carries over the old scheduling
+reading, listening or course mistake that has none, carries over the old scheduling
 fields the first time, copies old review attempts into review_log, gives every word
 its first context sentence, adds `vocab_produce` cards for words that are already
 stable, and drops cards whose source row is gone. Old tables are never deleted.
@@ -11,10 +11,11 @@ import json
 from .. import clock
 from . import fsrs
 
-KINDS = ("vocab", "vocab_produce", "pattern", "reading_q", "listening_q")
-OBJECTIVE = ("reading_q", "listening_q", "vocab_produce")
+KINDS = ("vocab", "vocab_produce", "pattern", "reading_q", "listening_q", "course_q", "writing_fix")
+OBJECTIVE = ("reading_q", "listening_q", "vocab_produce", "course_q")
 PRODUCE_AFTER_DAYS = 7
 LEGACY_INTERVALS = [1, 3, 7, 14, 30]   # services/review.py stages
+_LEGACY_KIND_CHECK = "CHECK (kind IN ('vocab','vocab_produce','pattern','reading_q','listening_q'))"
 
 SETTINGS = {
     # key: (default, parser)
@@ -41,11 +42,58 @@ def settings(conn) -> dict:
 
 
 def migrate(conn) -> None:
-    """Columns the schema file cannot add to an existing table, then the first sync."""
-    columns = {row[1] for row in conn.execute("PRAGMA table_info(vocab_entries)")}
-    if "encounters" not in columns:
-        conn.execute("ALTER TABLE vocab_entries ADD COLUMN encounters INTEGER NOT NULL DEFAULT 0")
+    """Ensure the learning tables and migrate existing cards on the first sync."""
     sync(conn)
+
+
+def ensure_course_mistakes(conn) -> None:
+    conn.execute("""CREATE TABLE IF NOT EXISTS course_mistakes (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind IN ('course_q', 'writing_fix')),
+        language TEXT NOT NULL,
+        course_id TEXT NOT NULL,
+        lesson_id TEXT NOT NULL,
+        point_id TEXT NOT NULL DEFAULT '',
+        run_id INTEGER NOT NULL,
+        payload_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )""")
+
+
+def _migrate_card_kinds(conn) -> None:
+    card_schema = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'review_cards'"
+    sql, = conn.execute(card_schema).fetchone()
+    if _LEGACY_KIND_CHECK not in sql:
+        return
+    # Acquire the write lock before rechecking in case a concurrent sync migrated the table.
+    conn.execute("UPDATE review_cards SET id = id WHERE 0")
+    sql, = conn.execute(card_schema).fetchone()
+    if _LEGACY_KIND_CHECK not in sql:
+        return
+    log_sql, = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'review_log'").fetchone()
+    indexes = conn.execute("""SELECT sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL
+                              AND tbl_name IN ('review_cards', 'review_log')""").fetchall()
+    kinds = ",".join(f"'{kind}'" for kind in KINDS)
+    new_sql = sql.replace("review_cards", "review_cards_new", 1).replace(_LEGACY_KIND_CHECK, f"CHECK (kind IN ({kinds}))")
+    conn.execute("SAVEPOINT review_card_kinds")
+    try:
+        # Preserve history while replacing the parent, including with foreign keys enabled.
+        conn.execute("CREATE TEMP TABLE review_log_backup AS SELECT * FROM review_log")
+        conn.execute(new_sql)
+        conn.execute("INSERT INTO review_cards_new SELECT * FROM review_cards")
+        conn.execute("DROP TABLE review_log")
+        conn.execute("DROP TABLE review_cards")
+        conn.execute("ALTER TABLE review_cards_new RENAME TO review_cards")
+        conn.execute(log_sql)
+        conn.execute("INSERT INTO review_log SELECT * FROM review_log_backup")
+        conn.execute("DROP TABLE temp.review_log_backup")
+        for index_sql, in indexes:
+            conn.execute(index_sql)
+    except Exception:
+        conn.execute("ROLLBACK TO review_card_kinds")
+        raise
+    finally:
+        conn.execute("RELEASE review_card_kinds")
 
 
 def record_event(conn, kind: str, language: str | None, ref: str | None = None, data: dict | None = None,
@@ -83,6 +131,8 @@ def _missing(conn, kind, ref_table, select):
 
 
 def sync(conn) -> None:
+    ensure_course_mistakes(conn)
+    _migrate_card_kinds(conn)
     columns = {row[1] for row in conn.execute("PRAGMA table_info(vocab_entries)")}
     if "encounters" not in columns:
         conn.execute("ALTER TABLE vocab_entries ADD COLUMN encounters INTEGER NOT NULL DEFAULT 0")
@@ -113,6 +163,11 @@ def sync(conn) -> None:
                           "difficulty": fsrs.W[4], "due_at": clock.stamp(due) if due else clock.stamp(),
                           "last_review_at": clock.stamp(last) if last else None, "reps": state["attempt_count"]}
             _insert_card(conn, kind, row["language"], table, row["ref_id"], fields)
+    conn.execute(
+        """INSERT INTO review_cards (kind, language, ref_table, ref_id, state)
+           SELECT m.kind, m.language, 'course_mistakes', m.id, 'new' FROM course_mistakes m
+           WHERE NOT EXISTS (SELECT 1 FROM review_cards c
+                             WHERE c.kind = m.kind AND c.ref_table = 'course_mistakes' AND c.ref_id = m.id)""")
     # Old error-review attempts join the one log (request_id = attempt_id keeps this idempotent).
     for row in conn.execute(
             """SELECT a.* FROM review_attempts a WHERE NOT EXISTS
@@ -148,6 +203,8 @@ def sync(conn) -> None:
                               ("vocab_produce", "vocab_entries", "CAST(id AS TEXT)"),
                               ("pattern", "pattern_entries", "CAST(id AS TEXT)"),
                               ("reading_q", "reading_errors", "exercise_id || ':' || item_index"),
-                              ("listening_q", "listening_errors", "practice_id || ':' || item_index")):
+                              ("listening_q", "listening_errors", "practice_id || ':' || item_index"),
+                              ("course_q", "course_mistakes", "id"),
+                              ("writing_fix", "course_mistakes", "id")):
         conn.execute(f"""DELETE FROM review_cards WHERE kind = ? AND ref_id NOT IN (SELECT {expr} FROM {table})""",
                      (kind,))

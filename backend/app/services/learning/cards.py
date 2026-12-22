@@ -1,16 +1,18 @@
 """The one review queue: fronts, reveal, grading, summary. docs/LEARNING.md section 2."""
 import json
+import logging
 import re
 import unicodedata
 from datetime import timedelta
 
 from .. import clock
-from . import fsrs, store
+from . import fsrs, graph, store, ulm
 
 FAST_PRODUCE_MS = 5000
 SESSION_GAP_MINUTES = fsrs.RELEARN_MINUTES
 RETENTION_MIN_SAMPLES = 20
 BLANK = "____"
+_log = logging.getLogger(__name__)
 
 
 class CardError(ValueError):
@@ -99,6 +101,9 @@ def _source(conn, card) -> dict | None:
     if kind == "pattern":
         row = conn.execute("SELECT * FROM pattern_entries WHERE id = ?", (int(ref),)).fetchone()
         return dict(row) if row else None
+    if kind in ("course_q", "writing_fix"):
+        row = conn.execute("SELECT * FROM course_mistakes WHERE id = ?", (ref,)).fetchone()
+        return {**dict(row), "payload": json.loads(row["payload_json"] or "{}")} if row else None
     item_id, _, index = ref.rpartition(":")
     index = int(index)
     if kind == "reading_q":
@@ -148,6 +153,16 @@ def front(conn, card) -> dict | None:
     if kind == "reading_q":
         return {**base, "title": src["title"], "question": src["question"], "options": src["options"],
                 "paragraph": src.get("paragraph"), "skill": src.get("skill")}
+    if kind == "course_q":
+        p = src["payload"]
+        return {**base, "title": p.get("lesson_title", ""), "course_id": src["course_id"],
+                "lesson_id": src["lesson_id"], "point_id": src["point_id"],
+                "question_type": p.get("question_type", "choice"), "question": p.get("question", ""),
+                "options": p.get("options"), "paragraph": p.get("paragraph"), "hint": p.get("hint")}
+    if kind == "writing_fix":
+        p = src["payload"]
+        return {**base, "title": p.get("lesson_title", ""), "course_id": src["course_id"],
+                "lesson_id": src["lesson_id"], "sentence": p.get("original", ""), "hint": p.get("rule", "")}
     return {**base, "title": src["title"], "question": src["prompt"], "options": src["choices"],
             "audio": f"/api/listening/errors/{src['item_id']}/audio", "clips": src.get("clips") or [],
             "skill": src.get("skill")}
@@ -170,6 +185,14 @@ def back(conn, card) -> dict:
                 "example": src.get("example_sentence"), "translation": src.get("translation")}
     if kind == "reading_q":
         return {"answer": src["answer"], "explanation": src.get("explanation"), "quote": src.get("quote")}
+    if kind == "course_q":
+        p = src["payload"]
+        return {"answer": p.get("answer"), "accept": p.get("accept"), "explanation": p.get("why", ""),
+                "lesson_id": src["lesson_id"], "course_id": src["course_id"]}
+    if kind == "writing_fix":
+        p = src["payload"]
+        return {"original": p.get("original", ""), "better": p.get("better", ""), "rule": p.get("rule", ""),
+                "lesson_id": src["lesson_id"], "course_id": src["course_id"]}
     return {"answer": src["answer"], "explanation": src.get("explanation"), "evidence": src.get("evidence") or []}
 
 
@@ -243,16 +266,21 @@ def _correct(conn, card, answer) -> bool | None:
     if card["kind"] == "vocab_produce":
         typed = _fold(str(answer))
         return bool(typed) and typed in {_fold(src.get("lemma")), _fold(src.get("surface")), _fold(src.get("reading"))}
+    if card["kind"] == "course_q":
+        src = src["payload"]
+        if src.get("question_type") == "blank":
+            typed = _fold(answer) if isinstance(answer, str) else ""
+            return bool(typed) and typed in {_fold(value) for value in (src.get("accept") or [])}
     if type(answer) is not int:
         raise CardError("请选择一个选项")
-    return answer == src["answer"]
+    return answer == src.get("answer")
 
 
 def reveal(conn, card_id: int, answer=None, gave_up: bool = False) -> dict:
     """The back of the card. Revealing an objective card without an answer is a peek: it grades as forgot."""
     card = _card(conn, card_id)
     peeked = bool(gave_up) or (card["kind"] in store.OBJECTIVE and answer is None)
-    correct = _correct(conn, card, answer) if not peeked else None
+    correct = _correct(conn, card, answer) if card["kind"] in store.OBJECTIVE and not peeked else None
     conn.execute("UPDATE review_cards SET revealed_at = ?, reveal_peeked = ?, reveal_answer = ? WHERE id = ?",
                  (clock.stamp(), int(peeked), json.dumps(answer, ensure_ascii=False) if answer is not None else None,
                   card_id))
@@ -302,6 +330,18 @@ def apply(conn, card, rating: int, *, peeked=False, answer_ms=None, request_id=N
     if card["kind"] == "vocab" and outcome.stability > store.PRODUCE_AFTER_DAYS:
         conn.execute("""INSERT OR IGNORE INTO review_cards (kind, language, ref_table, ref_id, state)
                         VALUES ('vocab_produce', ?, ?, ?, 'new')""", (card["language"], card["ref_table"], card["ref_id"]))
+    if weight >= 1.0:
+        try:
+            language, card_id = card["language"], card["id"]
+            ulm.record_phase(conn, language=language, strand="form", activity="fsrs_review",
+                             active_seconds=max(5, min(180, int((answer_ms or 8000) / 1000))), ref=f"card:{card_id}")
+            if card["kind"] == "course_q" and (source := _source(conn, card)):
+                if skill_id := graph.resolve_lesson_skill(language, source["lesson_id"]):
+                    ulm.record_opportunity(conn, opp_id=f"review:{request_id or clock.stamp(now)}:{card_id}",
+                                           language=language, skill_id=skill_id, source="fsrs_review",
+                                           outcome=rating > 1 and not peeked, assistance="independent")
+        except Exception:
+            _log.warning("Could not record review evidence", exc_info=True)
     return {"id": card["id"], "rating": rating, "peeked": peeked, "next_due_at": clock.stamp(outcome.due_at),
             "interval_days": outcome.interval_days, "again_in_session": outcome.again_in_session,
             "stability": round(outcome.stability, 2)}

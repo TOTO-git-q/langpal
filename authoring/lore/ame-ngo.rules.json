@@ -8,7 +8,7 @@
     "name": "糖糖：刚睡醒", "enabled": true, "persona": "ame", "event": "chat.open",
     "conditions": [{ "field": "event.first_today", "op": "==", "value": true }, { "field": "hour", "op": "between", "value": [12, 18] }, { "field": "idle_days", "op": "<", "value": 2 }],
     "probability": 60, "cooldown_minutes": 0, "cooldown_turns": 0, "once_per": "day",
-    "actions": [{ "type": "say", "directive": "今天他第一次打开聊天，现在 {{time}}。你也是刚醒没多久。用刚睡醒的样子跟他说一句，别问他学了没有。" }]
+    "actions": [{ "type": "say", "directive": "今天他第一次打开聊天，现在 {{time}}。你也是刚醒没多久。用刚睡醒的样子跟他说一句。" }]
   },
   {
     "name": "糖糖：快开播了", "enabled": true, "persona": "ame", "event": "chat.user_message",

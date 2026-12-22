@@ -1,18 +1,16 @@
-/* settings-models.js — 设置 › 模型与账号。四个引擎：Claude / ChatGPT / DeepSeek / 自定义端点（docs/model-capabilities.md）。
-   上面一块是聊天用哪个：主引擎、讲解与出题、出错换备用，外加「现在实际在用」和降级状态；
-   下面「账号与密钥」四张卡并排：每张卡的模型 = 连上接口后读到什么显示什么，思考档位 = 这个模型声明的档位
-   （接口没声明时是默认列表，档位框画成虚线）。ChatGPT 登录走桌面壳 IPC，没有就开浏览器，链接始终能复制。
-   读写：GET/PUT /api/settings、GET /api/engines/status、GET /api/engines/{e}/models、POST /api/engines/{e}/reasoning、
-   /api/workspace-agent/siwc/*、GET /api/usage。 */
+/* settings-models.js — 设置 › 模型与账号。两个引擎：Google (Antigravity) / ChatGPT（SIWC）。
+   上面一块是聊天用哪个：主引擎（默认 Google）、讲解与出题（默认自动 = 优先 ChatGPT 杂活）、出错换备用；
+   下面「账号与模型」两张卡并排：Google 走本机 agy.exe 的个人 Google OAuth 登录 + 动态读模型和档位，
+   ChatGPT 走现有 SIWC 登录，处理词卡、句解析、记忆抽取等后台杂活。 */
 (function (global) {
   'use strict';
 
   const { el, button } = global.LP.util;
-  const ENGINES = ['claude', 'chatgpt', 'deepseek', 'custom'];
-  const NAMES = { claude: 'Claude', chatgpt: 'ChatGPT', deepseek: 'DeepSeek', custom: '自定义接口' };
+  const ENGINES = ['google', 'chatgpt'];
+  const NAMES = { google: 'Google (Antigravity)', chatgpt: 'ChatGPT' };
   const engineName = (id) => NAMES[id] || id || '未知';
-  const masked = (value) => typeof value === 'string' && value.startsWith('····');
   const SIWC = '/api/workspace-agent/siwc';
+  const GOOGLE_AUTH = '/api/engines/google';
 
   async function call(path, method = 'GET', body) {
     const options = { method, cache: 'no-store' };
@@ -28,7 +26,9 @@
     return data;
   }
 
-  const engineOptions = (extra = '') => extra + ENGINES.map((id) => `<option value="${id}">${NAMES[id]}</option>`).join('');
+  const chatOptions = () => ENGINES.map((id) => `<option value="${id}">${NAMES[id]}</option>`).join('');
+  const utilityOptions = () => '<option value="auto">自动（优先 ChatGPT）</option><option value="chatgpt">ChatGPT</option><option value="google">Google (Antigravity)</option>';
+
   const modelRow = (engine) => `
     <div class="settings-fields engine-model-row">
       <div class="field"><label for="f-model-${engine}">模型</label>
@@ -38,53 +38,37 @@
       <div class="field"><label for="f-reasoning-${engine}">思考档位</label>
         <select id="f-reasoning-${engine}" data-reasoning="${engine}"></select></div>
     </div>`;
-  const keyField = (engine) => `
-    <div class="field"><label for="f-${engine}-key">API 密钥</label>
-      <div class="key-row"><input type="password" id="f-${engine}-key" autocomplete="new-password" placeholder="未设置">
-        <button type="button" class="btn-sm primary" data-save-key="${engine}">保存</button>
-        <button type="button" class="btn-sm" data-clear-key="${engine}">清除</button></div>
-    </div>`;
 
   const markup = `
     <div class="engine-now" data-engine-now role="status"></div>
     <div class="settings-block">
       <h2 class="settings-block-title">聊天</h2>
       <div class="settings-fields">
-        <div class="field"><label for="f-chat-engine">聊天用</label><select id="f-chat-engine">${engineOptions()}</select></div>
-        <div class="field"><label for="f-utility-engine">讲解与出题</label><select id="f-utility-engine">${engineOptions('<option value="auto">自动</option>')}</select></div>
+        <div class="field"><label for="f-chat-engine">聊天用</label><select id="f-chat-engine">${chatOptions()}</select></div>
+        <div class="field"><label for="f-utility-engine">讲解与出题</label><select id="f-utility-engine">${utilityOptions()}</select></div>
       </div>
       <label class="settings-check"><input type="checkbox" role="switch" id="f-chat-fallback">出错时换一家</label>
     </div>
     <div class="settings-block">
-      <h2 class="settings-block-title">账号与密钥</h2>
+      <h2 class="settings-block-title">账号与模型</h2>
       <div class="engine-cards">
-        <section class="engine-card" data-engine-block="claude">
-          <h3><span class="engine-dot"></span>Claude <span class="engine-state" data-engine-state="claude"></span></h3>
-          <p class="engine-hint" data-claude-login hidden>没登录：在终端里运行 <code>claude login</code></p>
-          ${modelRow('claude')}
+        <section class="engine-card" data-engine-block="google">
+          <h3><span class="engine-dot"></span>Google (Antigravity) <span class="engine-state" data-engine-state="google"></span></h3>
+          <div class="gpt-account" data-google="account"></div>
+          <p class="engine-hint" data-google-hint hidden></p>
+          <div class="engine-model-wrap" data-google="models">${modelRow('google')}</div>
           <div class="field"><label for="f-vision-engine">聊天里的图片</label>
-            <select id="f-vision-engine"><option value="claude">交给 Claude 看</option><option value="none">不看图</option></select></div>
+            <select id="f-vision-engine"><option value="google">交给 Google 看</option><option value="none">不看图</option></select></div>
           <div class="usage-panel" data-usage-panel></div>
         </section>
         <section class="engine-card" data-engine-block="chatgpt">
           <h3><span class="engine-dot"></span>ChatGPT <span class="engine-state" data-engine-state="chatgpt"></span></h3>
+          <p class="settings-note">用于处理词卡、句解析、记忆抽取等后台杂活</p>
           <div class="gpt-account" data-gpt="account"></div>
           <div class="gpt-login" data-gpt="login" hidden>
             <div class="key-row"><input type="text" readonly data-gpt="link" aria-label="登录链接"><button type="button" class="btn-sm" data-gpt="copy">复制</button></div>
           </div>
           <div class="engine-model-wrap" data-gpt="models">${modelRow('chatgpt')}</div>
-        </section>
-        <section class="engine-card" data-engine-block="deepseek">
-          <h3><span class="engine-dot"></span>DeepSeek <span class="engine-state" data-engine-state="deepseek"></span></h3>
-          ${keyField('deepseek')}
-          ${modelRow('deepseek')}
-        </section>
-        <section class="engine-card" data-engine-block="custom">
-          <h3><span class="engine-dot"></span>自定义接口 <span class="engine-state" data-engine-state="custom"></span></h3>
-          <div class="field"><label for="f-custom-base-url">地址</label>
-            <div class="key-row"><input type="text" id="f-custom-base-url" placeholder="https://…/v1"><button type="button" class="btn-sm primary" data-save-custom>保存</button></div></div>
-          ${keyField('custom')}
-          ${modelRow('custom')}
         </section>
       </div>
     </div>`;
@@ -93,15 +77,13 @@
     const $ = (sel) => root.querySelector(sel);
     const f = {
       engine: $('#f-chat-engine'), utility: $('#f-utility-engine'), fallback: $('#f-chat-fallback'), vision: $('#f-vision-engine'),
-      deepseekKey: $('#f-deepseek-key'), customUrl: $('#f-custom-base-url'), customKey: $('#f-custom-key'),
-      now: $('[data-engine-now]'), usage: $('[data-usage-panel]'), login: $('[data-claude-login]'),
+      now: $('[data-engine-now]'), usage: $('[data-usage-panel]'), googleHint: $('[data-google-hint]'),
     };
     let status = null;
     let settings = {};
     const catalogs = {};       // engine -> [{id,label,reasoning}]
     const catalogReads = {};
 
-    // 改了就存：控件旁边打个勾（失败打叉，原因放在叉的悬停提示里）
     async function save(patch, field) {
       try {
         settings = { ...settings, ...(await LP.api.putSettings(patch) || {}) };
@@ -118,19 +100,12 @@
 
     async function loadSettings() {
       try { settings = await LP.api.getSettings(); } catch { return; }
-      f.engine.value = NAMES[settings.chat_engine] ? settings.chat_engine : 'claude';
+      f.engine.value = NAMES[settings.chat_engine] ? settings.chat_engine : 'google';
       f.utility.value = settings.utility_engine || 'auto';
       f.fallback.checked = (settings.chat_fallback || 'enabled') !== 'none';
-      f.vision.value = settings.vision_engine === 'none' ? 'none' : 'claude';
-      f.customUrl.value = settings.custom_base_url || '';
-      // 密钥：只在 placeholder 上显示掩码，绝不把掩码放进 value
-      for (const [input, value] of [[f.deepseekKey, settings.deepseek_api_key], [f.customKey, settings.custom_api_key]]) {
-        input.value = '';
-        input.placeholder = masked(value) ? value : '未设置';
-      }
+      f.vision.value = settings.vision_engine === 'none' ? 'none' : 'google';
     }
 
-    // 现在实际在用哪家；出错换了一家时整条变红，写上原来那家用不了
     function renderNow(st) {
       f.now.replaceChildren();
       f.now.classList.toggle('degraded', Boolean(st?.degraded));
@@ -143,8 +118,10 @@
       f.now.append(el('span', '讲解与出题：' + (utility === 'none' ? '没有能用的' : engineName(utility)), 'engine-now-sub'));
     }
 
-    const ready = (engine, st = status) => engine === 'claude' ? Boolean(st?.claude?.available)
-      : engine === 'chatgpt' ? Boolean(st?.chatgpt?.authorized ?? st?.chatgpt?.configured) : Boolean(st?.[engine]?.configured);
+    const googleReady = (st = status) => Boolean(st?.google?.installed && st?.google?.authorization_state === 'authorized');
+    const ready = (engine, st = status) => engine === 'google'
+      ? Boolean(st?.google?.installed && st?.google?.authorization_state !== 'unauthenticated' && st?.google?.authorization_state !== 'not_installed')
+      : Boolean(st?.chatgpt?.authorized ?? st?.chatgpt?.configured);
 
     function setState(engine, ok, text) {
       const tag = $(`[data-engine-state="${engine}"]`);
@@ -158,22 +135,126 @@
     async function refreshStatus() {
       try { status = await LP.api.getEnginesStatus(); } catch { status = null; }
       renderNow(status);
-      setState('claude', ready('claude'), ready('claude') ? '已登录' : '未登录');
-      f.login.hidden = ready('claude') || !status;
+      const g = status?.google || {};
+      const gAuth = g.authorization_state;
+      const gOk = Boolean(g.installed && gAuth === 'authorized');
+      const gLabel = !g.installed ? '未找到 agy' : gAuth === 'authorized' ? '已登录' : gAuth === 'pending' ? '登录中' : gAuth === 'unauthenticated' ? '未登录' : '未检查';
+      setState('google', gOk, gLabel);
+      f.googleHint.hidden = g.installed !== false || !status;
+      if (!g.installed && status) f.googleHint.textContent = '未找到 agy.exe，请重新安装或检查安装目录。';
       const gptState = status?.chatgpt || {};
       setState('chatgpt', ready('chatgpt'), ready('chatgpt') ? '已登录' : gptState.authorization_state === 'pending' ? '登录中' : '未登录');
-      setState('deepseek', ready('deepseek'), ready('deepseek') ? '已配置' : '未配置');
-      setState('custom', ready('custom'), ready('custom') ? '已配置' : '未配置');
-      f.usage.hidden = !ready('claude');
+      f.usage.hidden = !gOk;
+      $('[data-google="models"]').hidden = !ready('google');
       $('[data-gpt="models"]').hidden = !ready('chatgpt');
+      paintGoogleAccount();
       return status;
     }
 
+    // ---------- Google (Antigravity) 账号 ----------
+    let googlePolling = null;
+    const googleAccount = $('[data-google="account"]');
+    function paintGoogleAccount() {
+      googleAccount.replaceChildren();
+      const g = status?.google || {};
+      const st = g.authorization_state;
+      if (!status || g.installed === false) return;
+      if (st === 'pending' || googlePolling) {
+        googleAccount.append(
+          el('span', '等你在浏览器里登录 Google…', 'gpt-wait'),
+          button('取消', async () => {
+            stopGooglePolling();
+            try { status.google = await call(GOOGLE_AUTH + '/cancel', 'POST'); } catch { /* 已经结束 */ }
+            await refreshStatus();
+          }, 'btn-sm')
+        );
+      } else if (st === 'authorized') {
+        googleAccount.append(
+          el('span', '个人 Google 账号', 'gpt-who'),
+          button('试一下', async (event) => {
+            const b = event.currentTarget; b.disabled = true;
+            try {
+              await call(GOOGLE_AUTH + '/test', 'POST');
+              LP.util.tick(b, true);
+              await refreshStatus();
+              void loadCatalog('google');
+            } catch (error) {
+              LP.util.tick(b, false, LP.util.message(error, '没连上'));
+              await refreshGoogleProbe();
+            } finally { b.disabled = false; }
+          }, 'btn-sm'),
+          button('退出', async () => {
+            const ok = await LP.util.confirm({ title: '退出 Google？', text: '会退出本机 Antigravity 的 Google 登录状态。', ok: '退出' });
+            if (!ok) return;
+            try { status.google = await call(GOOGLE_AUTH + '/logout', 'POST'); } catch (error) { LP.toast?.(LP.util.message(error, '没退出，再试一次')); }
+            await refreshStatus();
+            global.dispatchEvent(new Event('lp:models-changed'));
+            void loadCatalog('google');
+          }, 'btn-sm')
+        );
+      } else {
+        googleAccount.append(
+          button('登录 Google', () => void loginGoogle(), 'btn-sm primary google-login-btn'),
+          button('检查状态', () => void refreshGoogleProbe(), 'btn-sm')
+        );
+      }
+    }
+
+    async function refreshGoogleProbe() {
+      try {
+        const g = await call(GOOGLE_AUTH + '/status?probe=1');
+        if (status) status.google = g;
+        await refreshStatus();
+        if (googleReady()) {
+          await loadCatalog('google');
+          try { renderUsage(await LP.api.getUsage()); } catch { renderUsage(null); }
+        }
+      } catch (error) {
+        LP.toast?.(LP.util.message(error, '检查 Google 登录失败'));
+      }
+    }
+
+    async function loginGoogle() {
+      const b = googleAccount.querySelector('.google-login-btn');
+      if (b) b.disabled = true;
+      try {
+        const res = await call(GOOGLE_AUTH + '/login', 'POST');
+        if (status) status.google = res;
+        startGooglePolling((Number(res.expires_in) || 300) * 1000);
+        paintGoogleAccount();
+      } catch (error) {
+        LP.toast?.(LP.util.message(error, '没打开 Google 登录，再试一次'));
+        if (b) b.disabled = false;
+      }
+    }
+
+    function startGooglePolling(ms) {
+      stopGooglePolling();
+      const until = Date.now() + ms;
+      googlePolling = setInterval(async () => {
+        if (Date.now() > until || !root.isConnected) { stopGooglePolling(); paintGoogleAccount(); return; }
+        try {
+          const next = await call(GOOGLE_AUTH + '/status');
+          if (status) status.google = next;
+          if (next.authorization_state === 'authorized') {
+            stopGooglePolling();
+            await refreshStatus();
+            global.dispatchEvent(new Event('lp:models-changed'));
+            void loadCatalog('google');
+            try { renderUsage(await LP.api.getUsage()); } catch { renderUsage(null); }
+          } else if (next.authorization_state === 'error' || next.authorization_state === 'unauthenticated') {
+            stopGooglePolling();
+            if (next.error) LP.toast?.(next.error);
+            await refreshStatus();
+          }
+        } catch { /* 下一轮再看 */ }
+      }, 2000);
+    }
+    function stopGooglePolling() { clearInterval(googlePolling); googlePolling = null; }
+
     // ---------- 模型和档位：读到什么显示什么 ----------
     function savedModel(engine) {
-      if (engine === 'claude') return settings.chat_model_claude || status?.claude?.model;
-      if (engine === 'deepseek') return settings.deepseek_model || status?.deepseek?.model;
-      if (engine === 'custom') return settings.custom_model || status?.custom?.model;
+      if (engine === 'google') return settings.chat_model_google || status?.google?.model;
       return status?.chatgpt?.model;
     }
     async function loadCatalog(engine) {
@@ -196,6 +277,10 @@
         catalogs[engine] = Array.isArray(data) ? data : data.models || [];
         note.textContent = '';
         note.dataset.tone = '';
+        if (engine === 'google' && status?.google?.authorization_state === 'unknown') {
+          status.google.authorization_state = 'authorized';
+          void refreshStatus();
+        }
       } catch (error) {
         if (ticket !== catalogReads[engine]) return;
         catalogs[engine] = null;
@@ -211,7 +296,6 @@
       const list = catalogs[engine] || [];
       const current = savedModel(engine);
       const options = list.map((m) => new Option(m.label || m.id, m.id));
-      // 存着的模型不在这次读到的表里：照样列出来（样式标灰），不偷偷换掉
       if (current && !list.some((m) => m.id === current)) { const o = new Option(current, current); o.className = 'stale'; options.unshift(o); }
       select.replaceChildren(...options);
       select.disabled = !options.length;
@@ -224,15 +308,13 @@
       const model = (catalogs[engine] || []).find((m) => m.id === $(`[data-model="${engine}"]`).value);
       const r = model?.reasoning;
       const levels = [...(r?.levels || [])];
-      if (engine === 'claude' && !levels.some((l) => l.id === 'off')) levels.unshift({ id: 'off', label: '关闭' });
       const NICE = { off: '关闭', none: '不思考', minimal: '最少', low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高' };
       select.replaceChildren(...levels.map((l) => new Option(!l.label || l.label === l.id ? NICE[l.id] || l.id : l.label, l.id)));
-      if (engine !== 'claude') select.prepend(new Option('默认', ''));
-      const fallback = engine === 'claude' ? (settings.chat_reasoning_claude || 'off') : '';
+      if (engine !== 'google') select.prepend(new Option('默认', ''));
+      const fallback = engine === 'google' ? (settings.chat_reasoning_google || r?.default || levels[0]?.id || '') : '';
       select.value = r?.selected ?? fallback;
       if (select.selectedIndex < 0) select.selectedIndex = 0;
-      select.disabled = !model;
-      // 接口没声明档位：给的是默认列表，框画成虚线
+      select.disabled = !model || !select.options.length;
       select.classList.toggle('guessed', r?.source === 'default');
     }
     async function chooseModel(engine) {
@@ -240,18 +322,19 @@
       const model = field.value;
       paintReasoning(engine);
       const effort = $(`[data-reasoning="${engine}"]`).value || null;
-      if (engine === 'claude') { await save({ chat_model_claude: model }, field); return; }
-      if (engine === 'deepseek') { await save({ deepseek_model: model }, field); return; }
-      if (engine === 'custom') { await save({ custom_model: model }, field); return; }
       await chooseReasoning(engine, model, effort);
     }
     async function chooseReasoning(engine, model = $(`[data-model="${engine}"]`).value, effort = $(`[data-reasoning="${engine}"]`).value || null) {
       const field = $(`[data-reasoning="${engine}"]`);
       try {
-        await call('/api/engines/' + engine + '/reasoning', 'POST', { model, effort });
+        const res = await call('/api/engines/' + engine + '/reasoning', 'POST', { model, effort });
+        const chosenEffort = res?.reasoning?.selected ?? effort;
         const entry = (catalogs[engine] || []).find((m) => m.id === model);
-        if (entry?.reasoning) entry.reasoning.selected = effort;
-        if (engine === 'claude') settings.chat_reasoning_claude = effort || 'off';
+        if (entry?.reasoning) entry.reasoning.selected = chosenEffort;
+        if (engine === 'google') {
+          settings.chat_model_google = model;
+          settings.chat_reasoning_google = chosenEffort || '';
+        }
         global.dispatchEvent(new Event('lp:models-changed'));
         void refreshStatus();
         LP.util.tick(field, true);
@@ -271,28 +354,9 @@
     f.utility.onchange = () => save({ utility_engine: f.utility.value }, f.utility);
     f.fallback.onchange = () => save({ chat_fallback: f.fallback.checked ? 'enabled' : 'none' }, f.fallback);
     f.vision.onchange = () => save({ vision_engine: f.vision.value }, f.vision);
-    const afterKey = async (engine) => { await loadSettings(); await refreshStatus(); void loadCatalog(engine); };
-    $('[data-save-key="deepseek"]').onclick = async () => {
-      const value = f.deepseekKey.value.trim();
-      if (!value) { f.deepseekKey.focus(); return; }
-      if (await save({ deepseek_api_key: value }, $('[data-clear-key="deepseek"]'))) await afterKey('deepseek');
-    };
-    $('[data-clear-key="deepseek"]').onclick = async () => { if (await save({ deepseek_api_key: '' }, $('[data-clear-key="deepseek"]'))) await afterKey('deepseek'); };
-    $('[data-save-custom]').onclick = async () => {
-      if (await save({ custom_base_url: f.customUrl.value.trim() }, $('[data-save-custom]'))) await afterKey('custom');
-    };
-    // 存密钥：地址框空着时不会把已存的地址抹掉（地址填了新的才一起存）
-    $('[data-save-key="custom"]').onclick = async () => {
-      const value = f.customKey.value.trim(), url = f.customUrl.value.trim();
-      if (!value) { f.customKey.focus(); return; }
-      const patch = { custom_api_key: value };
-      if (url && url !== (settings.custom_base_url || '')) patch.custom_base_url = url;
-      if (await save(patch, $('[data-clear-key="custom"]'))) await afterKey('custom');
-    };
-    $('[data-clear-key="custom"]').onclick = async () => { if (await save({ custom_api_key: '' }, $('[data-clear-key="custom"]'))) await afterKey('custom'); };
 
     // ---------- ChatGPT 账号 ----------
-    let gpt = null;          // GET siwc/status
+    let gpt = null;
     let polling = null;
     const account = $('[data-gpt="account"]');
     const loginBox = $('[data-gpt="login"]');
@@ -313,6 +377,7 @@
             if (!ok) return;
             try { await call(SIWC + '/logout', 'POST'); } catch (error) { LP.toast?.(LP.util.message(error, '没退出，再试一次')); }
             await refreshAccount();
+            global.dispatchEvent(new Event('lp:models-changed'));
           }, 'btn-sm'));
         loginBox.hidden = true;
       } else if (state === 'pending' || polling) {
@@ -341,7 +406,6 @@
       try { result = await call(SIWC + '/login', 'POST', { approved: true }); }
       catch (error) { LP.toast?.(LP.util.message(error, '没打开登录页，再试一次')); if (b) b.disabled = false; return; }
       link.value = result.browser_url || '';
-      // 有桌面壳走壳的 IPC（系统浏览器）；没有就新开窗口。哪条路都把链接摆出来能复制（没打开时链接框标红）
       let opened = false;
       try {
         if (global.langpalDesktop?.openChatGPTLogin) opened = Boolean((await global.langpalDesktop.openChatGPTLogin(link.value))?.opened);
@@ -359,7 +423,7 @@
         try {
           const next = await call(SIWC + '/status');
           gpt = next;
-          if (next.authorization_state === 'authorized' || next.configured) { stopPolling(); link.value = ''; await refreshAccount(); }
+          if (next.authorization_state === 'authorized' || next.configured) { stopPolling(); link.value = ''; await refreshAccount(); global.dispatchEvent(new Event('lp:models-changed')); }
         } catch { /* 下一轮再看 */ }
       }, 2000);
     }
@@ -370,7 +434,7 @@
       LP.util.tick($('[data-gpt="copy"]'), true);
     };
 
-    // ---------- Claude 周额度（剩余） ----------
+    // ---------- Google (Antigravity) 额度（剩余） ----------
     function fmtReset(iso) {
       const d = new Date(iso);
       if (!iso || !Number.isFinite(d.getTime())) return '';
@@ -393,9 +457,16 @@
     async function refresh() {
       await loadSettings();
       await refreshStatus();
-      try { renderUsage(await LP.api.getUsage()); } catch { renderUsage(null); }
+      if (status?.google?.installed && status?.google?.authorization_state === 'unknown') {
+        await refreshGoogleProbe();
+      } else {
+        if (googleReady()) {
+          try { renderUsage(await LP.api.getUsage()); } catch { renderUsage(null); }
+        }
+        await loadCatalog('google');
+      }
       try { gpt = await call(SIWC + '/status'); paintAccount(); } catch (error) { account.replaceChildren(el('span', LP.util.message(error, '读不到'), 'gpt-error')); }
-      await Promise.all(ENGINES.map(loadCatalog));
+      await loadCatalog('chatgpt');
     }
     return { refresh, refreshStatus, renderUsage, status: () => status };
   }

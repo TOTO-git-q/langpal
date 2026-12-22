@@ -65,6 +65,12 @@ def render(assets: Path, output: Path, exercise: dict) -> None:
             if lang_code not in pipelines:
                 pipelines[lang_code] = KPipeline(lang_code=lang_code, repo_id=repo, model=model, device="cpu")
             pipeline = pipelines[lang_code]
+            # Blend the voice tensors before inference, never two rendered tracks.
+            sound = str(assets / "voices" / f"{voice}.pt")
+            mix = exercise.get("heart_mix", 0)
+            if voice == "af_nicole" and 0 < mix <= 1:
+                heart = pipeline.load_voice(str(assets / "voices" / "af_heart.pt"))
+                sound = pipeline.load_voice(sound).lerp(heart, mix)
             if index:
                 gap = sample_rate * exercise.get('pause_ms', 300) // 1000
                 wav.writeframesraw(bytes(gap * 2))
@@ -85,7 +91,7 @@ def render(assets: Path, output: Path, exercise: dict) -> None:
             parts = []
             for chunk in chunks:
                 part_start = frames
-                for result in pipeline(chunk, voice=str(assets / "voices" / f"{voice}.pt"), speed=speed / ratio):
+                for result in pipeline(chunk, voice=sound, speed=speed / ratio):
                     audio = result.audio
                     if audio is None or not audio.numel():
                         continue

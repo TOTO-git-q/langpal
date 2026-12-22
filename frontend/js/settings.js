@@ -8,7 +8,7 @@
   const PAGES = [
     ['chat', '角色', 'jine.png'], ['library', '课程与世界书', 'notebook.png'], ['hooks', '事件', 'agent.svg'], ['reader', '阅读', 'reading.svg'],
     ['listen', '听力', 'listening.svg'], ['speak', '口语', 'lesson.png'],
-    ['review', '复习', 'review.png'], ['voice', '音声', 'listening.svg'], ['models', '模型与账号', 'settings.png'],
+    ['review', '复习', 'review.png'], ['voice', '配音', 'listening.svg'], ['models', '模型与账号', 'settings.png'],
   ];
 
   const sState = { selectedPersonaId: null, interests: [], keigo: '平辈' };
@@ -513,7 +513,7 @@
             <div class="settings-fields">
               ${languagePreference('listeningLanguage', '默认语言')}
               <div class="field"><label for="f-listening-subscription">出题用哪个</label><select id="f-listening-subscription" disabled>
-                <option value="">跟聊天一样</option><option value="claude">Claude</option><option value="chatgpt">ChatGPT</option><option value="deepseek">DeepSeek</option><option value="custom">自定义接口</option>
+                <option value="">跟聊天一样</option><option value="google">Google (Antigravity)</option><option value="chatgpt">ChatGPT</option>
               </select></div>
             </div>
           </div>
@@ -856,6 +856,7 @@
   global.LP = global.LP || {};
   global.LP.settings = { mount, refresh, renderUsage, isDirty: () => Boolean(els.isDirty?.()),
     leaveOk: () => (els.leaveOk ? els.leaveOk() : Promise.resolve(true)),
+    stopPreview: () => els.characterVoice?.stop(),
     leave: () => els.characterVoice?.stop(), open(page = 'chat') {
     LP.appShell.switchTab('settings');
     const go = () => els.showPage?.(PAGES.some(([key]) => key === page) ? page : 'chat');

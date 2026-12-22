@@ -24,6 +24,9 @@ FIELDS: dict[str, tuple[str, str]] = {
     "weekday": ("星期几（1=周一 … 7=周日）", "number"),
     "date": ("今天的日期（MM-DD）", "text"),
     "idle_days": ("距上次聊天过了几天", "number"),
+    "study_idle_days": ("距上次正式学习过了几天（从未学过为 999）", "number"),
+    "today_done": ("今天的学习是否已全部完成（1=完成，0=未完成）", "number"),
+    "supervision_mode": ("糖糖督学模式（off/gentle/ame）", "text"),
     "turns": ("这段对话已有多少条消息", "number"),
     "vocab_due": ("这门语言到期该复习的生词数", "number"),
     "reviews_due": ("这门语言到期该复习的卡片数（生词、句型、错题都算）", "number"),
@@ -175,6 +178,14 @@ class Situation:
             return read_var(self.conn, field[4:], self.persona.get("id"))
         if field == "idle_days":
             return self._idle_days()
+        if field in {"study_idle_days", "today_done", "supervision_mode"}:
+            from . import teacher_brief
+            if field == "study_idle_days":
+                idle_days = teacher_brief.study_idle_days(self.conn, self.language, self.moment)
+                return 999 if idle_days is None else idle_days
+            if field == "today_done":
+                return int(teacher_brief.snapshot(self.conn, self.language, self.moment)["all_done"])
+            return teacher_brief.supervision_mode(self.conn)
         if field == "turns":
             if self.session_id is None:
                 return 0

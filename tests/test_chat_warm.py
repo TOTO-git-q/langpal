@@ -8,7 +8,7 @@ import json
 import unittest
 from contextlib import closing
 from datetime import datetime, timedelta
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from claude_agent_sdk import AssistantMessage, ResultMessage, TextBlock
 
@@ -55,9 +55,15 @@ class WarmBase(base.Base):
         super().setUp()
         self.chat_setup()  # 先装好别的假东西；Claude 换成真的 provider + 假客户端
         FakeClient.made, FakeClient.connect_delay, FakeClient.fail_connects = [], 0.0, 0
+        async def _forget(eng, k):
+            if eng == "google":
+                await self.provider.forget_session(k)
+
         for p in (patch.object(agent_sdk, "ClaudeSDKClient", FakeClient),
                   patch.object(agent_sdk, "_resolve_cli_path", return_value=None),
-                  patch.object(chat_service, "_load_recall_model", lambda: None)):
+                  patch.object(agent_sdk, "POINTER_ENGINE", "google"),
+                  patch.object(chat_service, "_load_recall_model", lambda: None),
+                  patch.object(registry, "_forget_in_memory", side_effect=_forget)):
             p.start()
             self.addCleanup(p.stop)
         self.provider = agent_sdk.AgentSDKProvider()
@@ -150,7 +156,7 @@ class WarmTests(WarmBase):
             self.book([{"uid": 1, "constant": True, "content": "NEW SYSTEM LORE"}])
             await self.warm()
             self.assertNotEqual(chat_service._warm_state["key"], key)
-            self.assertEqual(len(FakeClient.made), 2)  # 世界书变了：丢掉旧客户端，用新提示词连
+            self.assertEqual(len(FakeClient.made), 2)
             return await self.collect("やあ")
 
         events = asyncio.run(scenario())
@@ -252,7 +258,7 @@ class RotationTests(WarmBase):
         rotations = []
         original = registry.rotate_native
 
-        async def spy(key, engine="claude"):
+        async def spy(key, engine="google"):
             rotations.append((key, len(FakeClient.made)))
             await original(key, engine)
 

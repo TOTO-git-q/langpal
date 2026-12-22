@@ -1,0 +1,169 @@
+{
+  "id": "everyday-articles",
+  "title": "冠词与新旧信息指代",
+  "goal": "首次引入对象，再用合适的限定词让读者认出同一个对象。",
+  "skill": "writing",
+  "exam": "英语日常与职场实用主线",
+  "points": [
+    {
+      "id": "target-1",
+      "label": "引入可数单数"
+    },
+    {
+      "id": "target-2",
+      "label": "指回已知对象"
+    },
+    {
+      "id": "target-3",
+      "label": "区分泛指与特指"
+    }
+  ],
+  "sources": [
+    {
+      "id": "curriculum",
+      "title": "LangPal 英语日常与职场实用主线课程图谱",
+      "url": "backend/app/data/curriculum/graph_en.json",
+      "used": "en.f.articles_det 节点界定学习目标。冠词与新旧信息指代的例句、解说与题目为本课原创。"
+    }
+  ],
+  "cards": [
+    {
+      "id": "facts",
+      "type": "facts",
+      "title": "先掌握规则",
+      "rows": [
+        {
+          "k": "首次引入",
+          "v": "可数名词单数首次作为一个类别成员出现时，可用 a/an。根据后面的读音选 a 或 an。",
+          "src": "curriculum"
+        },
+        {
+          "k": "已可识别",
+          "v": "读者能从前文、共同场景或限定语认出对象时，用 the。",
+          "src": "curriculum"
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "type": "table",
+      "title": "用语境选冠词",
+      "cols": [
+        "情境",
+        "英文",
+        "判断"
+      ],
+      "rows": [
+        [
+          "首次提到一把伞",
+          "I found an umbrella.",
+          "umbrella 以元音开头。"
+        ],
+        [
+          "追踪同一把伞",
+          "The umbrella is at reception.",
+          "听者可以从前句认出对象。"
+        ],
+        [
+          "概括整个类别",
+          "Umbrellas are useful here.",
+          "复数泛指可用零冠词。"
+        ]
+      ]
+    },
+    {
+      "id": "check",
+      "type": "check",
+      "title": "随堂练习",
+      "points": [
+        "target-1",
+        "target-2",
+        "target-3"
+      ],
+      "groups": [
+        {
+          "items": [
+            {
+              "stem": "补全 We need ___ hour to set up.",
+              "options": [
+                "a",
+                "an",
+                "the"
+              ],
+              "answer": 1,
+              "why": "hour 的 h 不发音，首音是元音。",
+              "point": "target-1"
+            },
+            {
+              "stem": "I saw a delivery van. ___ van was blocking the entrance.",
+              "options": [
+                "A",
+                "The",
+                "An"
+              ],
+              "answer": 1,
+              "why": "第二句指回同一辆货车。",
+              "point": "target-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quiz",
+      "type": "quiz",
+      "title": "场景小测",
+      "minutes": 4,
+      "points": [
+        "target-1",
+        "target-2",
+        "target-3"
+      ],
+      "sets": [
+        {
+          "id": "scenario-a",
+          "groups": [
+            {
+              "items": [
+                {
+                  "stem": "首次描述设备故障：There’s ___ issue with the scanner.",
+                  "options": [
+                    "a",
+                    "an",
+                    "the"
+                  ],
+                  "answer": 1,
+                  "why": "单数 issue 首次出现，以元音起音。",
+                  "point": "target-1"
+                },
+                {
+                  "stem": "We received a parcel this morning. ___ parcel was for Priya.",
+                  "options": [
+                    "A",
+                    "An",
+                    "The"
+                  ],
+                  "answer": 2,
+                  "why": "parcel 已被引入。",
+                  "point": "target-2"
+                },
+                {
+                  "stem": "写普遍政策：___ Visitors must sign in.",
+                  "options": [
+                    "The",
+                    "A",
+                    "不用冠词"
+                  ],
+                  "answer": 2,
+                  "why": "这里指所有访客这一类别。",
+                  "point": "target-3"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pass": 1
+    }
+  ]
+}

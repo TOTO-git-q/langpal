@@ -39,6 +39,7 @@ class KokoroConfig:
     volume: float = 1.0
     speed_b: float | None = None
     pitch_b: float | None = None
+    heart_mix: float = 0.0
 
 
 @dataclass(frozen=True, repr=False)
@@ -366,6 +367,8 @@ def synthesize(config: KokoroConfig | CompatibleConfig | VoicevoxConfig, languag
         "speed_b": config.speed_b, "pitch_b": config.pitch_b, "pause_ms": config.pause_ms, "volume": config.volume,
         "lines": [line.model_dump() for line in lines], "timestamps": timings is not None,
     }
+    if config.heart_mix:
+        payload["heart_mix"] = config.heart_mix
     with tempfile.TemporaryDirectory(prefix="langpal-listen-") as directory:
         output = Path(directory) / "exercise.wav"
         worker.request(config, {"output": str(output), "exercise": payload})

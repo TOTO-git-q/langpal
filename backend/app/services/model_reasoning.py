@@ -77,6 +77,13 @@ def known_levels(engine, model=None):
 
 def get_effort(engine, model):
     """这次请求要带的思考档位；没选、或选择不属于当前连接/模型时返回 None（不传参数）。"""
+    if engine == "google":
+        from ..providers.agy import _resolve_chat_model
+
+        if model != _resolve_chat_model():
+            return None
+        value = get_setting("chat_reasoning_google", "").strip().lower()
+        return value or None
     if engine == "claude":
         if model != get_setting("chat_model_claude", "sonnet").strip():
             return None
@@ -101,6 +108,8 @@ def get_effort(engine, model):
 
 
 def selected(engine, model):
+    if engine == "google":
+        return get_effort("google", model)
     if engine == "claude":
         if model != get_setting("chat_model_claude", "sonnet").strip():
             return None
@@ -120,14 +129,18 @@ def decorate(engine, models):
 
 
 def save(engine, model, effort, reasoning):
-    """保存 DeepSeek / 自定义端点 / Claude 的选择（ChatGPT 走 save_chatgpt）。effort=None 表示交给服务默认
-    （Claude 则是关掉扩展思考）。档位必须在这个模型读到的列表里。"""
+    """保存 Google / DeepSeek / 自定义端点 / Claude 的选择（ChatGPT 走 save_chatgpt）。"""
     reasoning = with_source(reasoning)
     allowed = [item["id"] for item in reasoning["levels"]]
     if effort is not None and effort not in allowed and not (engine == "claude" and effort == CLAUDE_OFF):
         raise ValueError("请从当前模型支持的思考档位中选择。")
     with closing(get_conn()) as conn, conn:
-        if engine == "claude":
+        if engine == "google":
+            chosen_effort = effort or reasoning.get("default") or (allowed[0] if allowed else "")
+            conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('chat_model_google',?)", (model,))
+            conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('chat_reasoning_google',?)",
+                         (chosen_effort,))
+        elif engine == "claude":
             conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('chat_model_claude',?)", (model,))
             conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('chat_reasoning_claude',?)",
                          (effort or CLAUDE_OFF,))
@@ -136,6 +149,9 @@ def save(engine, model, effort, reasoning):
             conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)",
                          (PREFIX + engine, json.dumps(value, ensure_ascii=False)))
     _observed[(engine, binding(engine), model)] = allowed
+    if engine == "google":
+        chosen_effort = effort or reasoning.get("default") or (allowed[0] if allowed else None)
+        return {"model": model, "reasoning": {**reasoning, "selected": chosen_effort}}
     return {"model": model, "reasoning": {**reasoning, "selected": effort or (CLAUDE_OFF if engine == "claude" else None)}}
 
 

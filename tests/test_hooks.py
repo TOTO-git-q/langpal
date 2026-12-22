@@ -137,6 +137,8 @@ class EventSourceTests(HookBase):
         hooks.emit_soon("study.review_session_done", None, {"count": 5, "forgot": 1, "language": "ja"})
         # 上完一节课：课程内核（services/course/lesson）交卷后同样用 emit_soon 发
         hooks.emit_soon("course.lesson_finished", None, {"unit_id": "u", "title": "t", "language": "ja", "passed": 1})
+        hooks.emit_soon("study.daily_completed", None, {"steps": 3, "language": "ja"})
+        hooks.emit_soon("study.diagnostic_completed", None, {"accuracy": 80, "language": "ja"})
         hooks.flush()
         counts = {event: self.var("n_" + event) for event in hooks.EVENTS}
         self.assertEqual(counts, {event: 1 for event in hooks.EVENTS})
@@ -348,7 +350,7 @@ class BuiltinTests(HookBase):
         items = self.c.get("/api/hooks/rules").json()["items"]
         by_key = {r["builtin"]: r for r in items}
         self.assertEqual(set(by_key), {"reunion", "late_night", "study_reading", "study_listening", "vocab_review",
-                                       "lesson_done", "unit_done"})
+                                       "lesson_done", "unit_done", "slacking_nudge", "daily_done"})
         self.assertFalse(by_key["lesson_done"]["enabled"])
         self.assertTrue(by_key["reunion"]["enabled"])
         self.assertEqual(by_key["vocab_review"]["cooldown_turns"], 8)
@@ -363,7 +365,7 @@ class BuiltinTests(HookBase):
         names = {r["builtin"]: r["name"] for r in self.c.get("/api/hooks/rules").json()["items"]}
         self.assertEqual(names["reunion"], "久别重逢 v2")  # 没改过的跟着新版走
         self.assertEqual(names["late_night"], "深夜")  # 用户改过的不动
-        self.assertEqual(len(self.c.get("/api/hooks/rules").json()["items"]), 7)
+        self.assertEqual(len(self.c.get("/api/hooks/rules").json()["items"]), 9)
         user_rule = self.rule("chat.open")
         self.assertEqual(self.c.delete(f"/api/hooks/rules/{user_rule}").status_code, 200)
 

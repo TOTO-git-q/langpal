@@ -15,6 +15,7 @@ from fastapi import HTTPException
 
 from ...db import DATA_DIR, get_conn
 from .. import clock, listening_formats, listening_settings, listening_tts
+from ..learning import graph, insights, profile, ulm, store as learning_store
 from ..teaching_schema import DrillCheck, Sheet
 from . import generate, ledger, lessons, planner
 
@@ -49,6 +50,7 @@ def ensure(conn):
         started_at TEXT NOT NULL, updated_at TEXT NOT NULL, ended_at TEXT,
         outcome TEXT)""")
     generate.ensure(conn)
+    learning_store.ensure_course_mistakes(conn)
 
 
 def migrate(conn):
@@ -97,7 +99,7 @@ def _data(row):
     if authored is None:
         return None
     saved = json.loads(row['log_json'])
-    cards = authored.cards[-1:] if saved.get('practice') else authored.cards
+    cards = authored.cards[-1:] if saved.get('practice') or saved.get('mode') == 'pretest' else authored.cards
     return course, authored, cards, saved
 
 
@@ -116,7 +118,8 @@ def _view(conn, row):
             del card['tasks']
         elif card['type'] == 'quiz':
             del card['sets']
-    if saved.get('practice'):
+    mode = saved.get('mode') or ('practice' if saved.get('practice') else 'full')
+    if mode == 'practice':
         visible[-1]['title'] = '限时写作' if visible[-1]['type'] == 'write' else '限时练习'
     task = None
     if cards[-1].type == 'write':
@@ -157,6 +160,9 @@ def _view(conn, row):
          'ready': known is not None} for ident in dict.fromkeys(held.points.values())]
     return {**{key: row[key] for key in ('id', 'language', 'course_id', 'lesson_id', 'started_at')},
             'title': authored.title, 'ended': row['ended_at'] is not None,
+            'mode': mode, 'study_cards_count': max(0, len(authored.cards) - 1),
+            'study_cards': [card.model_dump(exclude_unset=True, by_alias=True) for card in authored.cards[:-1]]
+            if mode == 'pretest' and row['ended_at'] is not None else [],
             'venue': 'chat' if held and held.venue == 'chat' else 'page',
             'practice': None if held is None else {'brief': held.brief, 'lessons': related},
             'review': next(({'id': item['id'], 'title': item['title']} for item in related
@@ -304,6 +310,11 @@ def start_target(conn, language, lesson_id=None):
     available = {item.id: (section, item) for section, item in lessons.available(course)}
     if lesson_id is not None:
         if lesson_id not in available:
+            everyday = lessons.courses().get(f'{language}-everyday')
+            if everyday is not None and profile.get_profile(conn, language)['blend_everyday']:
+                for _, authored in lessons.available(everyday):
+                    if authored.id == lesson_id and lesson_id not in lessons.holders(everyday):
+                        return everyday, authored
             raise HTTPException(404, '没有这节课')
     else:
         following = planner.next_lesson(conn, language, now)
@@ -313,8 +324,9 @@ def start_target(conn, language, lesson_id=None):
     return course, available[lesson_id][1]
 
 
-def start(conn, language, lesson_id=None, practice=False):
+def start(conn, language, lesson_id=None, practice=False, mode=None):
     from . import lesson
+    effective_mode = 'practice' if practice else (mode or 'full')
     ensure(conn)
     conn.execute('BEGIN IMMEDIATE')
     now = clock.now()
@@ -327,7 +339,8 @@ def start(conn, language, lesson_id=None, practice=False):
     chosen = min(choices, key=lambda item: used.get(item.id, ('', 0)))
     saved = {'task': chosen.id if final.type == 'write' else None,
              'set': chosen.id if final.type == 'quiz' else None, 'result': None,
-             'answers': {}, 'sheet': None, 'essay': '', 'seconds': 0, 'practice': practice}
+             'answers': {}, 'sheet': None, 'essay': '', 'seconds': 0,
+             'practice': effective_mode == 'practice', 'mode': effective_mode}
     stamp = clock.stamp(now)
     conn.execute("UPDATE course_lessons SET ended_at=?, outcome='stopped' WHERE ended_at IS NULL", (stamp,))
     ident = conn.execute('''INSERT INTO course_lessons
@@ -336,7 +349,7 @@ def start(conn, language, lesson_id=None, practice=False):
          json.dumps(saved, ensure_ascii=False), stamp, stamp)).lastrowid
     row = dict(conn.execute('SELECT * FROM course_lessons WHERE id=?', (ident,)).fetchone())
     conn.commit()
-    cards = authored.cards[-1:] if practice else authored.cards
+    cards = authored.cards if effective_mode == 'full' else authored.cards[-1:]
     groups = [group for card in cards if card.type == 'check' for group in card.groups]
     if final.type == 'quiz':
         groups.extend(chosen.groups)
@@ -368,6 +381,66 @@ def _unchanged(conn, row):
         raise HTTPException(409)
 
 
+_QUIZ_TAGS = {
+    'reading': (
+        ('inference', ('infer',)), ('vocabulary', ('vocab',)), ('reference', ('ref',)),
+        ('insertion', ('insert',)), ('summary', ('summary', 'main')), ('attitude', ('attit', 'purpose')),
+    ),
+    'listening': (
+        ('gist', ('main', 'gist')), ('inference', ('infer', 'implied')), ('function', ('func', 'intent', 'attit')),
+        ('organization', ('org', 'struct')),
+    ),
+}
+_JLPT_TAGS = {
+    'reading': {'short': 'short', 'mid': 'mid', 'long': 'long', 'claim': 'claim',
+                'integrated': 'integrated', 'search': 'search'},
+    'listening': {'task': 'task', 'point': 'points', 'points': 'points', 'gist': 'gist',
+                  'response': 'response', 'integrated': 'integrated'},
+}
+
+
+def _quiz_tag(venue, course, authored, point_id):
+    lesson_words = authored.id.lower().replace('_', '-').split('-')
+    point_words = point_id.lower().replace('_', '-').split('-')
+    exam = authored.exam.lower()
+    if (course.id.startswith(('n1', 'jlpt')) or 'jlpt' in exam or '日本語能力試験' in exam
+            or 'jlpt' in lesson_words or 'jlpt' in point_words):
+        sections = _JLPT_TAGS[venue]
+        for word in lesson_words + point_words:
+            if word in sections:
+                return 'jlpt_' + sections[word]
+    for words in (point_words, lesson_words):
+        for tag, prefixes in _QUIZ_TAGS[venue]:
+            if any(word.startswith(prefixes) for word in words):
+                return tag
+    return 'detail'
+
+
+def _save_mistakes(conn, row, title, stamp, mistakes):
+    if not mistakes:
+        return
+    conn.executemany("""INSERT INTO course_mistakes
+        (id,kind,language,course_id,lesson_id,point_id,run_id,payload_json,created_at) VALUES (?,?,?,?,?,?,?,?,?)""",
+        ((ident, kind, row['language'], row['course_id'], row['lesson_id'], point, row['id'],
+          json.dumps({'lesson_title': title, **payload}, ensure_ascii=False), stamp)
+         for ident, kind, point, payload in mistakes))
+    learning_store.sync(conn)
+
+
+def _record_ulm(conn, row, authored, seconds, passed, *, production):
+    activity, strand, minimum = ('lesson_write', 'output', 60) if production else ('lesson_quiz', 'form', 30)
+    try:
+        language, run_id = row['language'], row['id']
+        ulm.record_phase(conn, language=language, strand=strand, activity=activity,
+                         active_seconds=max(minimum, int(seconds or 0)), ref=f'lesson:run{run_id}')
+        if skill_id := graph.resolve_lesson_skill(language, authored.id):
+            ulm.record_opportunity(conn, opp_id=f'{activity}:{run_id}:{skill_id}', language=language,
+                                   skill_id=skill_id, source=activity, outcome=passed,
+                                   assistance='independent', production=production)
+    except Exception:
+        log.warning('Could not record lesson evidence', exc_info=True)
+
+
 def quiz(conn, answers, seconds, run_id):
     row, (course, authored, cards, saved) = _require_run(conn, run_id)
     card = cards[-1]
@@ -376,30 +449,48 @@ def quiz(conn, answers, seconds, run_id):
     question_set = next(item for item in _items(conn, row, card) if item.id == saved['set'])
     if not isinstance(answers, list) or len(answers) != len(question_set.groups):
         raise HTTPException(422)
-    groups, missed = [], set()
-    for group, submitted in zip(question_set.groups, answers):
-        gaps = lessons.GAPS.findall(group.fill or '')
+    groups, graded, mistakes = [], [], []
+    for g_idx, (group, submitted) in enumerate(zip(question_set.groups, answers)):
+        gaps = list(lessons.GAPS.finditer(group.fill or ''))
         items = group.items or []
         if not isinstance(submitted, list) or len(submitted) != len(gaps) + len(items):
             raise HTTPException(422)
         checks = []
-        for expected, answer in zip(gaps, submitted[:len(gaps)]):
+        prefix = f"q:{row['id']}:{g_idx}:"
+        redacted = lessons.GAPS.sub('____', group.fill or '')
+        for k, (gap, answer) in enumerate(zip(gaps, submitted)):
+            expected = gap[1]
             if answer is not None and not isinstance(answer, str):
                 raise HTTPException(422)
-            checks.append(answer is not None and answer.strip().casefold() == expected.casefold())
-        for item, answer in zip(items, submitted[len(gaps):]):
+            correct = answer is not None and answer.strip().casefold() == expected.casefold()
+            checks.append(correct)
+            if not correct:
+                prompt = group.fill[:gap.start()] + '____' + group.fill[gap.end():]
+                mistakes.append((prefix + str(len(items) + k), 'course_q', group.tags[k], {
+                    'question_type': 'blank', 'question': lessons.GAPS.sub('…', prompt),
+                    'accept': [expected], 'why': group.notes[k] if group.notes else '', 'paragraph': redacted,
+                }))
+        for i_idx, (item, answer) in enumerate(zip(items, submitted[len(gaps):])):
             if isinstance(item, lessons.OrderQuestion):
                 checks.append(isinstance(answer, list) and answer == item.chunks)
-            elif isinstance(item, lessons.BlankQuestion):
+                continue
+            if isinstance(item, lessons.BlankQuestion):
                 if answer is not None and not isinstance(answer, str):
                     raise HTTPException(422)
-                checks.append(lessons.accepts(answer, item.accept))
+                correct = lessons.accepts(answer, item.accept)
+                payload = {'question_type': 'blank', 'accept': item.accept}
             else:
                 if answer is not None and type(answer) is not int:
                     raise HTTPException(422)
-                checks.append(answer == item.answer)
+                correct = answer == item.answer
+                payload = {'question_type': 'choice', 'options': item.options, 'answer': item.answer}
+            checks.append(correct)
+            if not correct:
+                mistakes.append((prefix + str(i_idx), 'course_q', item.point, {
+                    **payload, 'question': item.stem, 'why': item.why, 'paragraph': group.text or '',
+                }))
         points = [*(group.tags or []), *(item.point for item in items)]
-        missed.update(point for point, correct in zip(points, checks) if not correct)
+        graded.extend(zip(points, checks))
         groups.append(checks)
     score = sum(sum(group) for group in groups)
     total = sum(len(group) for group in groups)
@@ -407,6 +498,9 @@ def quiz(conn, answers, seconds, run_id):
     result = {'score': score, 'total': total, 'pass': card.pass_, 'passed': passed,
               'groups': groups, 'answers': answers}
     _unchanged(conn, row)
+    stamp = clock.stamp()
+    _save_mistakes(conn, row, authored.title, stamp, mistakes)
+    missed = {point for point, correct in graded if not correct}
     events = [{'unit_id': authored.id, 'point_id': point, 'channel': 'lesson', 'ref': 'run' + str(row['id']),
                'context': question_set.id, 'result': 'success' if passed else 'miss',
                'detail': {'score': score, 'total': total}}
@@ -415,15 +509,17 @@ def quiz(conn, answers, seconds, run_id):
     # a quiz of a reading or listening section counts for today's reading / listening, like the practice pages do
     section = next((part for part in course.sections if authored.id in part.lessons
                     or any(group.practice and group.practice.lesson == authored.id for group in part.parts or [])), None)
-    if section is not None and section.venue in ('reading', 'listening'):
-        from ..learning import store as learning_store
+    if section is not None and section.venue in insights.TYPES:
+        venue = section.venue
+        items = [{'type': _quiz_tag(venue, course, authored, point), 'correct': bool(correct)}
+                 for point, correct in graded]
         learning_store.record_event(conn, section.venue, row['language'], 'lesson:run' + str(row['id']),
-                                    {'title': authored.title, 'correct': score, 'total': total, 'items': [],
+                                    {'title': authored.title, 'correct': score, 'total': total, 'items': items,
                                      'lesson': authored.id})
     saved.update(result=result, seconds=seconds)
-    stamp = clock.stamp()
     conn.execute("""UPDATE course_lessons SET log_json=?, updated_at=?, ended_at=?, outcome='finished'
                     WHERE id=?""", (json.dumps(saved, ensure_ascii=False), stamp, stamp, row['id']))
+    _record_ulm(conn, row, authored, seconds, passed, production=False)
     view = current(conn, clock.now())
     conn.commit()
     generate.top_up(row['language'], row['lesson_id'])
@@ -529,8 +625,13 @@ async def submit(conn, text, seconds, run_id):
     ledger.write(conn, course, events)
     saved.update(sheet=sheet.model_dump(by_alias=True), essay=text, seconds=seconds)
     stamp = clock.stamp()
+    _save_mistakes(conn, row, authored.title, stamp, [
+        (f"w:{row['id']}:{idx}", 'writing_fix', '', {'original': fix.from_, 'better': fix.to, 'rule': fix.rule})
+        for idx, fix in enumerate(sheet.fixes)
+    ])
     conn.execute("""UPDATE course_lessons SET log_json=?, updated_at=?, ended_at=?, outcome='finished'
                     WHERE id=?""", (json.dumps(saved, ensure_ascii=False), stamp, stamp, row['id']))
+    _record_ulm(conn, row, authored, seconds, sheet.score >= 4, production=True)
     result = current(conn, clock.now())
     conn.commit()
     generate.top_up(row['language'], row['lesson_id'])

@@ -1179,6 +1179,7 @@ export function createMock(opts = {}) {
     { speaker: 'A', text: 'What about Saturday?' },
     { speaker: 'B', text: 'Bring your student card. You need it at the gate.' },
   ];
+  const google = { state: opts.googleOut ? 'unauthenticated' : 'authorized', model: 'gemini-4-neon', effort: 'medium' };
   const gpt = { state: opts.gpt ? 'authorized' : 'required', model: opts.gpt ? 'gpt-5.5' : null, effort: opts.gpt ? 'medium' : null };
   const zotero = { port: 23119, library: 'users/0' };
   const builtinSource = (id, name, kind, lang, format = 'json') => ({ id, name, kind, lang, format, url: 'https://' + id + '.example', builtin: true, enabled: true, connector: kind === 'paper' ? 'papers' : 'feed', auth: { mode: 'none', configured: false, key_mask: '' }, fields: {}, params: {}, query_param: kind === 'paper' ? 'query' : '', allow_private: false });
@@ -1188,9 +1189,8 @@ export function createMock(opts = {}) {
     builtinSource('europe-pmc', 'Europe PMC', 'paper', null), builtinSource('arxiv', 'arXiv', 'paper', null, 'rss'),
   ];
   const settings = {
-    chat_engine: 'claude', utility_engine: 'auto', chat_fallback: 'enabled', chat_model_claude: 'sonnet', chat_reasoning_claude: 'medium',
-    vision_engine: 'claude', deepseek_model: 'deepseek-chat', deepseek_api_key: '····a1b2',
-    custom_base_url: '', custom_model: '', custom_api_key: null, coach_bridge: true,
+    chat_engine: 'google', utility_engine: 'auto', chat_fallback: 'enabled', chat_model_google: 'gemini-4-neon', chat_reasoning_google: 'medium',
+    vision_engine: 'google', coach_bridge: true,
     hooks_enabled: true, hooks_say_daily_cap: 4, hooks_say_min_gap_minutes: 30,
   };
   const listenPlans = structuredClone(listeningOptions.plans);
@@ -1612,35 +1612,40 @@ export function createMock(opts = {}) {
     if (path === '/settings' && method === 'GET') return json(settings);
     if (path === '/settings' && method === 'PUT') { Object.assign(settings, req()); return json(settings); }
     if (path === '/engines/status') return json({
-      claude: { available: !opts.claudeOut, detail: '已登录（订阅）', model: settings.chat_model_claude, reasoning: settings.chat_reasoning_claude },
-      deepseek: { configured: true, model: settings.deepseek_model }, custom: { configured: false, model: null },
+      google: { installed: true, available: google.state === 'authorized', authorized: google.state === 'authorized', authorization_state: google.state, model: settings.chat_model_google, reasoning: settings.chat_reasoning_google },
       chatgpt: { configured: gpt.state === 'authorized', authorized: gpt.state === 'authorized', authorization_state: gpt.state, model: gpt.model, reasoning: gpt.effort },
-      chat_engine: settings.chat_engine, utility_engine: settings.utility_engine, utility_effective: settings.utility_engine === 'auto' ? 'claude' : settings.utility_engine,
-      chat_fallback: settings.chat_fallback, current_engine: opts.degraded ? 'deepseek' : settings.chat_engine, degraded: Boolean(opts.degraded),
+      chat_engine: settings.chat_engine, utility_engine: settings.utility_engine,
+      utility_effective: settings.utility_engine === 'auto' ? (gpt.state === 'authorized' ? 'chatgpt' : 'google') : settings.utility_engine,
+      chat_fallback: settings.chat_fallback, current_engine: opts.degraded ? 'chatgpt' : settings.chat_engine, degraded: Boolean(opts.degraded),
     });
-    // 模型目录：读到什么显示什么；DeepSeek 的档位接口没声明（source=default），Claude 带 off
+    if (path === '/engines/google/status') return json({ installed: true, available: google.state === 'authorized', authorized: google.state === 'authorized', authorization_state: google.state, model: settings.chat_model_google, reasoning: settings.chat_reasoning_google });
+    if (path === '/engines/google/login' && method === 'POST') { google.state = 'pending'; return json({ installed: true, available: true, authorized: false, authorization_state: 'pending', expires_in: 300 }); }
+    if (path === '/engines/google/cancel' && method === 'POST') { google.state = 'unauthenticated'; return json({ installed: true, available: false, authorized: false, authorization_state: 'unauthenticated' }); }
+    if (path === '/engines/google/logout' && method === 'POST') { google.state = 'unauthenticated'; return json({ installed: true, available: false, authorized: false, authorization_state: 'unauthenticated' }); }
+    if (path === '/engines/google/test' && method === 'POST') return json({ ok: true, models: 2, model: settings.chat_model_google });
+    // 模型目录：读到什么显示什么
     hit = m(/^\/engines\/(\w+)\/models$/);
     if (hit) {
       const level = (ids) => ids.map((id) => ({ id, label: { off: '关闭', minimal: '最少', low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高' }[id] || id }));
-      if (hit[1] === 'claude') return json({ models: [
-        { id: 'sonnet', label: 'Claude Sonnet', reasoning: { levels: level(['off', 'low', 'medium', 'high', 'max']), default: 'off', source: 'api', selected: settings.chat_reasoning_claude } },
-        { id: 'opus', label: 'Claude Opus', reasoning: { levels: level(['off', 'low', 'medium', 'high', 'xhigh', 'max']), default: 'off', source: 'api', selected: null } },
-        { id: 'haiku', label: 'Claude Haiku', reasoning: { levels: level(['off']), default: 'off', source: 'api', selected: null } }] });
-      if (hit[1] === 'deepseek') return json({ models: [
-        { id: 'deepseek-chat', label: 'deepseek-chat', reasoning: { levels: level(['low', 'medium', 'high']), default: 'medium', source: 'default', selected: null } },
-        { id: 'deepseek-reasoner', label: 'deepseek-reasoner', reasoning: { levels: level(['low', 'medium', 'high']), default: 'medium', source: 'default', selected: null } }] });
+      if (hit[1] === 'google') {
+        if (google.state !== 'authorized') return json({ detail: '请先登录 Google 账号。' }, 502);
+        return json({ models: [
+          { id: 'gemini-4-neon', label: 'Gemini 4 Neon', reasoning: { levels: level(['low', 'medium', 'high', 'xhigh']), default: 'medium', source: 'api', selected: settings.chat_reasoning_google } },
+          { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', reasoning: { levels: level(['low', 'high']), default: 'low', source: 'api', selected: null } },
+          { id: 'gemini-pro-orchestrator', label: 'Orchestrator', reasoning: { levels: level(['low', 'medium', 'high']), default: null, source: 'default', selected: null } }] });
+      }
       if (hit[1] === 'chatgpt') {
         if (gpt.state !== 'authorized') return json({ detail: '请先连接 ChatGPT。' }, 502);
         return json({ models: [
           { id: 'gpt-5.5', label: 'GPT-5.5', reasoning: { levels: level(['minimal', 'low', 'medium', 'high']), default: 'medium', source: 'api', selected: gpt.effort } },
           { id: 'gpt-5.5-mini', label: 'GPT-5.5 mini', reasoning: { levels: level(['low', 'medium']), default: 'low', source: 'api', selected: null } }] });
       }
-      return json({ detail: '请先保存这个服务的连接信息。' }, 502);
+      return json({ detail: '没有这个引擎。' }, 502);
     }
     hit = m(/^\/engines\/(\w+)\/reasoning$/);
     if (hit && method === 'POST') {
       const r = req();
-      if (hit[1] === 'claude') { settings.chat_model_claude = r.model; settings.chat_reasoning_claude = r.effort || 'off'; }
+      if (hit[1] === 'google') { settings.chat_model_google = r.model; settings.chat_reasoning_google = r.effort || 'medium'; return json({ model: r.model, reasoning: { selected: settings.chat_reasoning_google } }); }
       if (hit[1] === 'chatgpt') { if (gpt.state !== 'authorized') return json({ detail: '请先连接 ChatGPT。' }, 409); gpt.model = r.model; gpt.effort = r.effort; }
       return json({ model: r.model, effort: r.effort });
     }
@@ -1651,15 +1656,14 @@ export function createMock(opts = {}) {
     if (path === '/workspace-agent/siwc/logout') { gpt.state = 'required'; gpt.model = null; return json({ signed_out: true }); }
     if (path === '/workspace-agent/siwc/test') return json({ ok: true, model: gpt.model, reply: 'OK' });
 
-    // 课程管家：Claude / DeepSeek / ChatGPT 三家，默认跟主引擎
+    // 课程管家：Google / ChatGPT 两家，默认跟主引擎
     if (path === '/workspace-agent/capabilities') return json({ version: 1, conversations: true, attachments: true, images: true, proposals: true, max_attachments: 4,
       providers: [
-        { id: 'claude', label: 'Claude', configured: !opts.claudeOut, vision: true, model: settings.chat_model_claude, configuration_state: opts.claudeOut ? 'missing' : 'configured', availability_note: opts.claudeOut ? 'Claude 未登录：在终端运行 claude login' : '' },
-        { id: 'deepseek', label: 'DeepSeek', configured: true, vision: false, model: settings.deepseek_model, configuration_state: 'configured', availability_note: '' },
-        { id: 'chatgpt', label: 'ChatGPT', configured: gpt.state === 'authorized', vision: true, model: gpt.model, configuration_state: gpt.state === 'authorized' ? 'configured' : 'missing', availability_note: gpt.state === 'authorized' ? '' : '先在设置 › 模型与账号里登录 ChatGPT' },
+        { id: 'google', label: 'Google', configured: !opts.googleOut, vision: true, model: settings.chat_model_google, configuration_state: opts.googleOut ? 'authorization_required' : 'configured', availability_note: opts.googleOut ? '请先在设置 › 模型与账号里登录 Google' : '' },
+        { id: 'chatgpt', label: 'ChatGPT', configured: gpt.state === 'authorized', vision: false, model: gpt.model, configuration_state: gpt.state === 'authorized' ? 'configured' : 'missing', availability_note: gpt.state === 'authorized' ? '' : '先在设置 › 模型与账号里登录 ChatGPT' },
       ],
-      main_engine: settings.chat_engine, default_provider: settings.chat_engine === 'custom' ? null : settings.chat_engine,
-      default_note: settings.chat_engine === 'custom' ? '主引擎是自定义端点，课程管家用不了，换一家' : '', available: !opts.claudeOut, image_input: true });
+      main_engine: settings.chat_engine, default_provider: settings.chat_engine,
+      default_note: '', available: !opts.googleOut || gpt.state === 'authorized', image_input: true });
     if (path === '/workspace-agent/conversations' && method === 'POST') return json({ id: 'c2', title: '新对话' });
     if (path === '/workspace-agent/plan' && method === 'POST') return json({ reply: '好，我看看。', route: [], proposal: null, test_source: null });
     if (path === '/workspace-agent/conversations' && method === 'GET') return json({ conversations: [{ id: 'c1', title: '日语课程调整', updated_at: iso(1) }] });

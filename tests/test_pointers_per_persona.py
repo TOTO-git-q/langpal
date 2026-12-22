@@ -101,8 +101,8 @@ class ClaudePointerTests(Base):
         return [part async for part in provider.stream_chat(key, marker, "hi")]
 
     def test_two_personas_in_one_session_keep_their_own_pointer(self):
-        session_pointers.set("p5s19", "cli-ame")
-        session_pointers.set("p6s19", "cli-emma")
+        session_pointers.set("p5s19", "cli-ame", engine="claude")
+        session_pointers.set("p6s19", "cli-emma", engine="claude")
         provider = agent_sdk.AgentSDKProvider()
 
         async def scenario():
@@ -112,19 +112,19 @@ class ClaudePointerTests(Base):
         resumed = {c.options.system_prompt: c.options.resume for c in FakeClient.made}
         self.assertEqual(resumed, {"ame": "cli-ame", "emma": "cli-emma"})
         # 各自写回各自的新 id，没有互相覆盖
-        self.assertEqual(session_pointers.get("p5s19"), "new-ame")
-        self.assertEqual(session_pointers.get("p6s19"), "new-emma")
+        self.assertEqual(session_pointers.get("p5s19", engine="claude"), "new-ame")
+        self.assertEqual(session_pointers.get("p6s19", engine="claude"), "new-emma")
         self.assertEqual(self.sql("SELECT claude_session_id FROM sessions WHERE id = 19")[0][0], None)  # 旧列不再写
 
     def test_bad_pointer_heals_only_its_own_key(self):
-        session_pointers.set("p5s19", "cli-ame")
-        session_pointers.set("p6s19", "cli-broken")
+        session_pointers.set("p5s19", "cli-ame", engine="claude")
+        session_pointers.set("p6s19", "cli-broken", engine="claude")
         FakeClient.bad = {"cli-broken"}
         provider = agent_sdk.AgentSDKProvider()
         asyncio.run(provider._connected_client("p6s19", "emma"))
         self.assertEqual([c.options.resume for c in FakeClient.made], ["cli-broken", None])
-        self.assertIsNone(session_pointers.get("p6s19"))
-        self.assertEqual(session_pointers.get("p5s19"), "cli-ame")
+        self.assertIsNone(session_pointers.get("p6s19", engine="claude"))
+        self.assertEqual(session_pointers.get("p5s19", engine="claude"), "cli-ame")
 
     def test_leaving_an_engine_invalidates_only_that_key(self):
         session_pointers.set("p5s19", "cli-ame")
@@ -143,23 +143,23 @@ class ClaudePointerTests(Base):
 
         async def forget(key):
             pass
-        claude = Fake()
-        claude.forget_session = forget
-        registry._primary, registry._fallback = claude, Fake()
+        google = Fake()
+        google.forget_session = forget
+        registry._primary, registry._chatgpt = google, Fake()
         registry.get_provider("p6s19", is_new_session=False)
         asyncio.run(registry.report_failure("p6s19", RuntimeError("down")))
         self.assertIsNone(session_pointers.get("p6s19"))
         self.assertEqual(session_pointers.get("p5s19"), "cli-ame")
         self.assertEqual(session_pointers.get("p6s30"), "cli-emma-old")
         # 换主引擎时作废的是这个引擎的全部指针
-        asyncio.run(registry.drop_all_live_sessions("claude", "deepseek"))
+        asyncio.run(registry.drop_all_live_sessions("google", "chatgpt"))
         self.assertIsNone(session_pointers.get("p5s19"))
 
     def test_reasoning_change_keeps_every_pointer(self):
         session_pointers.set("p5s19", "cli-ame")
         session_pointers.set("p6s19", "cli-emma")
         registry._primary = agent_sdk.AgentSDKProvider()
-        asyncio.run(registry.refresh_claude_clients())
+        asyncio.run(registry.refresh_google_clients())
         self.assertEqual((session_pointers.get("p5s19"), session_pointers.get("p6s19")), ("cli-ame", "cli-emma"))
 
 
@@ -214,9 +214,9 @@ class ArchiveTests(Base):
         class Mem:
             def forget_session(self, key):
                 forgot.append(key)
-        registry._fallback = Mem()
-        registry._session_engine["p6s19"] = "deepseek"
-        registry._session_engine["p5s19"] = "deepseek"
+        registry._chatgpt = Mem()
+        registry._session_engine["p6s19"] = "chatgpt"
+        registry._session_engine["p5s19"] = "chatgpt"
         asyncio.run(registry.drop_persona_sessions(6, [30, 19]))
         self.assertEqual(sorted(forgot), ["p6s19", "p6s30"])
         self.assertNotIn("p6s19", registry._session_engine)

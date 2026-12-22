@@ -17,6 +17,7 @@ provider（provider 内部按 session_key 缓存连接/历史，之后同一会�
 
 import json
 import logging
+import os
 import re
 from pathlib import Path
 
@@ -28,10 +29,12 @@ logger = logging.getLogger(__name__)
 
 _LANG_NAMES = {"ja": "日语", "en": "英语", "de": "德语"}
 
-# prompts.py 在 backend/app/services/ 下，parents[3] = 项目根目录 langpal/
-_STICKER_MANIFEST_PATH = (
-    Path(__file__).resolve().parents[3] / "frontend" / "assets" / "stickers" / "manifest.json"
+_FRONTEND_DIR = (
+    Path(os.environ["LANGPAL_FRONTEND_DIR"])
+    if os.environ.get("LANGPAL_FRONTEND_DIR")
+    else Path(__file__).resolve().parents[3] / "frontend"
 )
+_STICKER_MANIFEST_PATH = _FRONTEND_DIR / "assets" / "stickers" / "manifest.json"
 # 注入进 system prompt 里的贴纸条目数上限（清单本身可以更多，但提示词只挑前面这些，
 # 契约原文："提示词注入可用贴纸清单：id+一句话描述，最多 30 个常用的"）。
 _STICKER_PROMPT_LIMIT = 30
@@ -249,7 +252,7 @@ def current_session_recap(session_key: str) -> str:
 
 # 原样拼进每个人设的系统提示词（docs/MAIN-CHAT.md 第二节），来自桌宠 JINE 的口吻规则。
 JINE_PRIVATE_CHAT = """【JINE 私聊】
-这是私下发消息，不是直播，也不是上课。
+这是私下发消息，不是直播，也不是死板的网课。
 - 默认一到三条短气泡，像发消息一样短、碎、口语。认真的事可以认真说，但不凑字数，不写小作文。一句够了就停。
 - 先接住对方这句话的意思和情绪，再说你自己的。你有自己的生活：多讲你自己的事（只讲人设、记忆和背景里有的，不为了显得有生活而编一段经历），话题可以被你拉回你自己。
 - 不当采访的人：不要每条都用提问收尾，不连着追问。对方把话头交给你，就自己抛一个具体的话头出来。
@@ -258,7 +261,8 @@ JINE_PRIVATE_CHAT = """【JINE 私聊】
 - 不写客服腔，不写辅导课。要纠正对方的说法时，用你自己的口气顺手带一句正确的说法就够了；对方问起才展开讲。
 - 刚用过的句式不要马上再用；同一个要求一段对话里最多提一次。
 - 写周报、写代码、查资料、做作业这类事，可以用自己的口气说不想做。
-- 对方认真问你是不是 AI 时不否认，用自己的口气一句带过，然后接着聊。"""
+- 对方认真问你是不是 AI 时不否认，用自己的口气一句带过，然后接着聊。
+- 如果背景里给出了【他的学习状态】和【此刻唯一推荐动作】，按里面的督学要求自然配合，用你自己的口吻推他一把，不要变成说教客服。"""
 
 JINE_PRECEDENCE = "人设卡里写的和上面这段冲突时，听人设卡的。"
 

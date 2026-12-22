@@ -106,13 +106,13 @@ class ReasoningTests(unittest.IsolatedAsyncioTestCase):
     async def test_save_route_validates_against_fresh_catalog(self):
         from app.routers import config
         from fastapi import HTTPException
-        rows=[{'id':'model','reasoning':reasoning.options({'effort':{'supported_levels':['fresh']}})}]
+        rows=[{'id':'gemini-4-neon','reasoning':reasoning.options({'effort':{'supported_levels':['fresh']}})}]
         with patch.object(model_catalog,'discover',AsyncMock(return_value=rows)):
-            result=await config.select_reasoning('deepseek',config.ReasoningChoice(model='model',effort='fresh'))
+            result=await config.select_reasoning('google',config.ReasoningChoice(model='gemini-4-neon',effort='fresh'))
             self.assertEqual(result['reasoning']['selected'],'fresh')
             with self.assertRaises(HTTPException)as caught:
-                await config.select_reasoning('deepseek',config.ReasoningChoice(model='model',effort='guessed'))
+                await config.select_reasoning('google',config.ReasoningChoice(model='gemini-4-neon',effort='guessed'))
         self.assertEqual(caught.exception.status_code,422)
-        self.assertEqual(reasoning.get_effort('deepseek','model'),'fresh')
+        self.assertEqual(reasoning.get_effort('google','gemini-4-neon'),'fresh')
 
 if __name__=='__main__':unittest.main()

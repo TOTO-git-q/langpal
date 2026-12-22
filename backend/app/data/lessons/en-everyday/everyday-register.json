@@ -1,0 +1,146 @@
+{
+  "id": "everyday-register",
+  "title": "口语、职场与正式请求语体切换",
+  "goal": "保持同一请求的对象与期限，按关系调整称呼、缓和方式和结尾。",
+  "skill": "writing",
+  "exam": "英语日常与职场实用主线",
+  "points": [
+    {
+      "id": "target-1",
+      "label": "辨别面向朋友的表达"
+    },
+    {
+      "id": "target-2",
+      "label": "辨别职场及正式请求"
+    }
+  ],
+  "sources": [
+    {
+      "id": "curriculum",
+      "title": "LangPal 英语日常与职场实用主线课程图谱",
+      "url": "backend/app/data/curriculum/graph_en.json",
+      "used": "en.d.register_tone 节点界定学习目标。口语、职场与正式请求语体切换的例句、解说与题目为本课原创。"
+    }
+  ],
+  "cards": [
+    {
+      "id": "table",
+      "type": "table",
+      "title": "同一行动：请对方再发文件",
+      "cols": [
+        "对象",
+        "示例",
+        "变化"
+      ],
+      "rows": [
+        [
+          "熟朋友",
+          "Hey Jo, can you resend the file today?",
+          "熟人称呼与简短动词。"
+        ],
+        [
+          "合作同事",
+          "Hi Jo, could you resend the file by 3 p.m. today? Thanks.",
+          "仍然直接，给出工作期限。"
+        ],
+        [
+          "首次联系的办公室",
+          "Dear Records Office, I’m writing to ask if you could resend the file by 3 p.m. today. Thank you for your help.",
+          "称呼、目的和感谢都明确。"
+        ]
+      ]
+    },
+    {
+      "id": "check",
+      "type": "check",
+      "title": "随堂练习",
+      "points": [
+        "target-1",
+        "target-2"
+      ],
+      "groups": [
+        {
+          "items": [
+            {
+              "stem": "给熟朋友发短信，哪句自然？",
+              "options": [
+                "Hey Mo, can you send me the link again?",
+                "To whom it may concern, I demand the link.",
+                "Link. Now."
+              ],
+              "answer": 0,
+              "why": "简短且语气友好。",
+              "point": "target-1"
+            },
+            {
+              "stem": "给跨部门同事写消息，哪句既清晰又礼貌？",
+              "options": [
+                "Send it now.",
+                "Could you send the updated roster by four? Thanks.",
+                "Maybe something could be sent."
+              ],
+              "answer": 1,
+              "why": "指出了具体对象和期限。",
+              "point": "target-2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quiz",
+      "type": "quiz",
+      "title": "场景小测",
+      "minutes": 4,
+      "points": [
+        "target-1",
+        "target-2"
+      ],
+      "sets": [
+        {
+          "id": "scenario-a",
+          "groups": [
+            {
+              "items": [
+                {
+                  "stem": "第一次联系档案办公室，哪个开头合适？",
+                  "options": [
+                    "Dear Records Office, I’m writing to ask for a copy of my certificate.",
+                    "Hey, send my stuff.",
+                    "I urgently demand a copy."
+                  ],
+                  "answer": 0,
+                  "why": "正式称呼后直接说明目的。",
+                  "point": "target-2"
+                },
+                {
+                  "stem": "给熟朋友保留「今晚八点」这个期限，怎么写？",
+                  "options": [
+                    "Can you send it by eight tonight?",
+                    "You are hereby required to reply tonight.",
+                    "Can you send it sometime?"
+                  ],
+                  "answer": 0,
+                  "why": "保留具体时间，同时采用熟人语体。",
+                  "point": "target-1"
+                },
+                {
+                  "stem": "公司邮件中哪句将期限写清，又留出协商余地？",
+                  "options": [
+                    "Please send it whenever.",
+                    "Could you send it by noon? If that’s tight, let me know.",
+                    "Noon. No exceptions."
+                  ],
+                  "answer": 1,
+                  "why": "先说期望期限，再给出协商方式。",
+                  "point": "target-2"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pass": 1
+    }
+  ]
+}

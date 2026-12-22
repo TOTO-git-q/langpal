@@ -83,7 +83,7 @@
     text.style.transform = '';
     if (item.language) bubble.lang = item.language;
     bubble.classList.add('on');
-    const state = current = { id: item.id, speak: item.speak, started: false, timer: 0, scroller: 0, typer: 0 };
+    const state = current = { id: item.id, text: item.text, speak: item.speak, started: false, timer: 0, scroller: 0, typer: 0 };
     // 一个字一个字出来
     const chars = Array.from(item.text);
     let shown = 0;
@@ -122,9 +122,24 @@
     if (!current || bubble.classList.contains('thinking')) next();
   }
   function onSpeech(d) {
-    if (!d || !current || current.id !== d.message_id) return;
+    if (!d || !current) return;
+    if (current.id !== d.message_id) {
+      // The following line can already be ready while the previous bubble
+      // is in its short hold. Never leave a cancelled bubble waiting for audio.
+      const waiting = queue.find(item => item.id === d.message_id);
+      if (!waiting) return;
+      if (d.state !== 'start') { waiting.speak = false; return; }
+      if (waiting !== queue[0]) return;
+      next();
+    }
     if (d.state === 'start') { current.started = true; clearTimeout(current.timer); current.timer = setTimeout(next, 60000); }
-    else { clearTimeout(current.timer); current.timer = setTimeout(next, d.state === 'end' ? 700 : 2200); }
+    else {
+      clearTimeout(current.timer);
+      clearInterval(current.typer);
+      if (text.textContent !== current.text) text.textContent = current.text;
+      current.speak = false;
+      current.timer = setTimeout(next, d.state === 'end' ? 700 : 2200);
+    }
   }
 
   // ---------- 发一句 ----------

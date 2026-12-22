@@ -30,4 +30,14 @@ BUILTINS: list[dict] = [
      "actions": [
          {"type": "remember", "category": "event", "content": "{{date}} 对方在课程里学完了「{{event.title}}」这一单元"},
          {"type": "say", "directive": "对方刚在课程里学完「{{event.title}}」这个单元。按你的性格夸一句或聊两句，别像老师讲评。"}]},
+    {"builtin": "slacking_nudge", "name": "督学提醒", "enabled": True, "event": "chat.open",
+     "conditions": [{"field": "supervision_mode", "op": "==", "value": "ame"},
+                    {"field": "study_idle_days", "op": ">=", "value": 1},
+                    {"field": "today_done", "op": "==", "value": 0}], "once_per": "day",
+     "actions": [{"type": "inject", "turns": 1,
+                  "text": "（他今天还没正式学习，距上次学习已经 {{study_idle_days}} 天了。照你的脾气顺口催他一句，如果他答应了就直接发 [do:daily] 拉他上车，别像客服说教。）"}]},
+    {"builtin": "daily_done", "name": "今日领学完成", "enabled": True, "event": "study.daily_completed",
+     "once_per": "day",
+     "actions": [{"type": "say",
+                  "directive": "他把今天的全部学习步骤（{{event.steps}} 步）都做完了！按你的性格好好夸他一句，或者跟他说现在可以安心陪你聊了。"}]},
 ]

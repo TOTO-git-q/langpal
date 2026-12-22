@@ -1,7 +1,7 @@
 """Course settings, lesson runs and builds."""
 import asyncio
 from contextlib import closing
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -56,6 +56,7 @@ class LessonStart(BaseModel):
     language: languages.LanguageTag
     lesson_id: str | None = None
     practice: bool = False
+    mode: Literal['full', 'pretest', 'practice'] | None = None
 
 
 class LessonRun(BaseModel):
@@ -107,7 +108,7 @@ def lesson_audio(card: str, group: int):
 async def lesson_start(body: LessonStart):
     with closing(get_conn()) as conn, conn:
         lesson_id = body.lesson_id
-        if body.practice:
+        if body.practice or body.mode == 'practice':
             selected, authored = course.lesson.start_target(conn, body.language, lesson_id)
             lesson_id = authored.id
             if not course.generate.unused(conn, body.language, selected.id, lesson_id, authored.cards[-1]):
@@ -117,7 +118,7 @@ async def lesson_start(body: LessonStart):
                     made = False
                 if not made:
                     raise HTTPException(503, '新题没出成，再点一次')
-        return {'lesson': course.lesson.start(conn, body.language, lesson_id, practice=body.practice)}
+        return {'lesson': course.lesson.start(conn, body.language, lesson_id, practice=body.practice, mode=body.mode)}
 
 
 @router.post('/lesson/answer')

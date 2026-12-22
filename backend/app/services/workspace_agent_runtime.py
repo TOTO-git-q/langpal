@@ -1,10 +1,10 @@
-"""课程管家的模型调用：Claude（Agent SDK）/ DeepSeek（DSH harness）/ ChatGPT（账号登录）三选一。
+"""课程管家的模型调用：Google（Antigravity `agy`）/ ChatGPT（账号登录）二选一。
 
 默认跟随主聊天引擎（settings.chat_engine）；也可以每轮单独指定。选中的那家不可用就直接报错，
 不会自动换到别家（提案是要用户确认的改动，换模型会改变它的判断依据）。
 """
 
-AGENT_PROVIDERS = ("claude", "deepseek", "chatgpt")
+AGENT_PROVIDERS = ("google", "chatgpt")
 
 
 class RuntimeFailure(RuntimeError):
@@ -14,8 +14,8 @@ class RuntimeFailure(RuntimeError):
 
 
 def _adapters():
-    from . import workspace_agent_claude, workspace_agent_deepseek, workspace_agent_siwc
-    return {"claude": workspace_agent_claude, "deepseek": workspace_agent_deepseek, "chatgpt": workspace_agent_siwc}
+    from . import workspace_agent_google, workspace_agent_siwc
+    return {"google": workspace_agent_google, "chatgpt": workspace_agent_siwc}
 
 
 def main_engine():
@@ -24,18 +24,17 @@ def main_engine():
 
 
 def resolve_provider(provider=None):
-    """None / 'main' = 跟随主聊天引擎；主引擎是自定义端点时课程管家没有对应的适配器，要求明选。"""
+    """None / 'main' = 跟随主聊天引擎。"""
     if provider in (None, "", "main"):
         try:
             provider = main_engine()
         except Exception:
             raise RuntimeFailure("provider_required", "读不到模型设置，请为这一轮明确选择模型。") from None
         if provider not in AGENT_PROVIDERS:
-            raise RuntimeFailure("provider_required",
-                                 "主聊天引擎是自定义端点，课程管家不能用它。请为这一轮选择 Claude、DeepSeek 或 ChatGPT。")
+            raise RuntimeFailure("provider_required", "请为这一轮选择 Google 或 ChatGPT。")
         return provider
     if provider not in AGENT_PROVIDERS:
-        raise RuntimeFailure("provider_required", "课程管家只能用 Claude、DeepSeek 或 ChatGPT。")
+        raise RuntimeFailure("provider_required", "课程管家只能用 Google 或 ChatGPT。")
     return provider
 
 
@@ -60,7 +59,7 @@ def capabilities():
     default = main if main in AGENT_PROVIDERS else None
     chosen = next((p for p in providers if p["id"] == default), None)
     return {"providers": providers, "main_engine": main, "default_provider": default,
-            "default_note": "" if default else "主聊天引擎不是 Claude / DeepSeek / ChatGPT，课程管家需要每轮明确选择。",
+            "default_note": "" if default else "课程管家需要选择 Google 或 ChatGPT。",
             "available": any(p["configured"] for p in providers),
             "image_input": bool(chosen and chosen["configured"] and chosen["vision"])}
 

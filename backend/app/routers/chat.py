@@ -14,8 +14,8 @@ SSE（POST /chat、POST /chat/proactive）：
 import asyncio
 import dataclasses
 import json
+import os
 import re
-import unicodedata
 import uuid
 from collections import OrderedDict
 from contextlib import closing
@@ -212,24 +212,22 @@ def stickers():
                       for r in prompts._load_sticker_manifest() if r.get("file")]}
 
 
-# 朗读一条角色消息：用设置里给这门语言配的听力合成声音（Kokoro 或兼容接口）。角色窗口按音量对口型。
+# 朗读一条角色消息。Ame 的日英配音与试听共用配置；其他声音沿用听力设置。
 _speech_lock = asyncio.Lock()
 _speech_cache: "OrderedDict[tuple, bytes]" = OrderedDict()   # (消息 id, 音色) -> wav
-_CHARACTERS = Path(__file__).resolve().parents[3] / "frontend" / "assets" / "live2d" / "characters.json"
+_CHARACTERS = (
+    Path(os.environ["LANGPAL_FRONTEND_DIR"]) if os.environ.get("LANGPAL_FRONTEND_DIR")
+    else Path(__file__).resolve().parents[3] / "frontend"
+) / "assets" / "live2d" / "characters.json"
 _SPEECH_CACHE_SIZE = 24
 _SPEECH_MAX_CHARS = 1500
-
-
-def _speakable(text: str) -> str:
-    # 表情符号、私用区字符、变体选择符和连字符念不出来；其余原样交给合成
-    kept = "".join(ch for ch in text if unicodedata.category(ch) not in ("So", "Cs", "Co")
-                   and not 0xFE00 <= ord(ch) <= 0xFE0F and ch != "‍")
-    return " ".join(kept.split())[:_SPEECH_MAX_CHARS]
 
 
 def _speech_lines(text: str, speaker: str) -> list:
     """按句子切成不超过 480 字的几行（听力合成一行的上限是 500 字）。"""
     from ..services.listening_formats import Line
+    if len(text) <= 480:
+        return [Line(speaker=speaker, text=text)] if len(text) >= 2 else []
     parts, chunk = [], ""
     for sentence in re.split(r"(?<=[.!?。！？…])\s*", text):
         if chunk and len(chunk) + len(sentence) + 1 > 480:
@@ -246,12 +244,16 @@ def _speech_lines(text: str, speaker: str) -> list:
 
 def _speech_source(message_id: int):
     with closing(get_conn()) as conn:
-        row = conn.execute("SELECT m.role, m.content, m.language, p.name AS persona FROM messages m "
-                           "LEFT JOIN personas p ON p.id = m.persona_id WHERE m.id = ?", (message_id,)).fetchone()
+        row = conn.execute(
+            "SELECT m.role, m.content, coalesce(m.language, s.language, p.language) AS language, "
+            "p.name AS persona FROM messages m LEFT JOIN sessions s ON s.id = m.session_id "
+            "LEFT JOIN personas p ON p.id = coalesce(m.persona_id, s.persona_id) WHERE m.id = ?",
+            (message_id,)).fetchone()
     if row is None or row["role"] != "assistant":
         raise HTTPException(404, "没有这条消息")
-    text = _speakable(row["content"] or "")
-    if len(text) < 2:
+    from ..services.character_voice import spoken_text
+    text = spoken_text(row["content"] or "", row["language"])[:_SPEECH_MAX_CHARS]
+    if not text:
         raise HTTPException(422, "这条没有能念的字。")
     config, speaker, timbre = _speech_profile(row["language"], row["persona"])
     if config is None:
@@ -305,7 +307,7 @@ class SpeechWarmIn(BaseModel):
 def _speech_profile(language: str | None, persona: str | None):
     from ..services import character_voice, listening_settings, listening_tts, voicevox
 
-    if language == "ja" and voicevox.available():
+    if language == "ja" and voicevox.available() and _matched_voice(persona) is not None:
         return character_voice.japanese_config(character_voice.load().ja), "A", None
     if language == "en" and _matched_voice(persona) is not None:
         voice = character_voice.load().en
@@ -317,6 +319,8 @@ def _speech_profile(language: str | None, persona: str | None):
     config = listening_tts.configured_synthesis(language, settings, key)
     if config is None:
         return None, "A", None
+    if isinstance(config, listening_tts.VoicevoxConfig):
+        return config, "A", None
     # Kokoro 的音色名第二个字母是性别：有女声就用女声。
     speaker = next((k for k, v in sorted(config.voices.items()) if len(v) > 1 and v[1] == "f"), "A")
     timbre = _character_voice(persona, language)
@@ -386,7 +390,7 @@ async def message_speech(message_id: int):
                     await asyncio.gather(task, return_exceptions=True)
                     raise
                 except Exception:
-                    raise HTTPException(502, "朗读失败，检查一下听力的声音设置。") from None
+                    raise HTTPException(502, "这句没读出来，请重试或到「配音」里试听。") from None
                 _speech_cache[key] = audio
                 while len(_speech_cache) > _SPEECH_CACHE_SIZE:
                     _speech_cache.popitem(last=False)

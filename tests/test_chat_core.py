@@ -240,76 +240,75 @@ class ChatTurnTests(TempDB):
         return [item async for item in chat_service.run_chat_turn(text)]
 
 
-    def test_failure_falls_back_to_deepseek_by_default(self):
+    def test_failure_falls_back_to_chatgpt_by_default(self):
         self.claude.fail = True
-        fallback = FakeProvider("deepseek")
-        registry._fallback = fallback
-        self.sql("INSERT OR REPLACE INTO session_pointers (session_id, persona_id, engine, pointer) VALUES (19, 5, 'claude', 'cli-old')")
+        fallback = FakeProvider("chatgpt")
+        registry._chatgpt = fallback
+        self.sql("INSERT OR REPLACE INTO session_pointers (session_id, persona_id, engine, pointer) VALUES (19, 5, 'google', 'cli-old')")
         events = self.run_turn("元気？")
         self.assertEqual(events[-1][0], "done")
         self.assertEqual(fallback.calls[0]["key"], "p5s19")
-        self.assertIsNone(self.sql("SELECT (SELECT pointer FROM session_pointers WHERE session_id = 19 AND persona_id = 5 AND engine = 'claude')")[0][0])
+        self.assertIsNone(self.sql("SELECT (SELECT pointer FROM session_pointers WHERE session_id = 19 AND persona_id = 5 AND engine = 'google')")[0][0])
         self.assertEqual(self.sql("SELECT value FROM settings WHERE key = 'degraded'")[0][0], "1")
 
     def test_fallback_can_be_turned_off(self):
         self.setting("chat_fallback", "none")
         self.claude.fail = True
-        registry._fallback = FakeProvider("deepseek")
+        registry._chatgpt = FakeProvider("chatgpt")
         events = self.run_turn("元気？")
         self.assertEqual(events[-1][0], "error")
-        self.assertEqual(registry._fallback.calls, [])
+        self.assertEqual(registry._chatgpt.calls, [])
 
 
 class RegistryTests(TempDB):
     def test_fallback_defaults_on_and_half_open_retry(self):
         self.assertTrue(registry.fallback_enabled())
-        claude, ds = FakeProvider("claude", claude=True), FakeProvider("deepseek")
-        registry._primary, registry._fallback = claude, ds
+        google, gpt = FakeProvider("google", claude=True), FakeProvider("chatgpt")
+        registry._primary, registry._chatgpt = google, gpt
         key = "p5s19"
-        self.assertIs(registry.get_provider(key, is_new_session=False), claude)
-        self.assertIs(asyncio.run(registry.report_failure(key, RuntimeError("403"))), ds)
-        self.assertIs(registry.get_provider(key, is_new_session=False), ds)
+        self.assertIs(registry.get_provider(key, is_new_session=False), google)
+        self.assertIs(asyncio.run(registry.report_failure(key, RuntimeError("403"))), gpt)
+        self.assertIs(registry.get_provider(key, is_new_session=False), gpt)
         registry._pinned_at[key] -= registry._RETRY_INTENDED_AFTER_SEC + 1
-        self.assertIs(registry.get_provider(key, is_new_session=False), claude)
+        self.assertIs(registry.get_provider(key, is_new_session=False), google)
         registry.report_recovery(key)
         self.assertEqual(self.sql("SELECT value FROM settings WHERE key = 'degraded'")[0][0], "0")
 
-    def test_chatgpt_is_an_engine_and_legacy_codex_is_claude(self):
+    def test_chatgpt_is_an_engine_and_legacy_engines_are_google(self):
         gpt = FakeProvider("chatgpt")
         registry._chatgpt = gpt
         self.setting("chat_engine", "chatgpt")
         self.assertIs(registry.get_provider("p5s19", is_new_session=True), gpt)
         registry.normalize_settings()
         self.assertEqual(self.sql("SELECT value FROM settings WHERE key = 'chat_engine'")[0][0], "chatgpt")
-        claude = FakeProvider("claude", claude=True)
-        for legacy in ("codex",):
+        google = FakeProvider("google", claude=True)
+        for legacy in ("codex", "claude", "deepseek", "custom"):
             self._reset_registry()
-            registry._primary = claude
+            registry._primary = google
             self.setting("chat_engine", legacy)
             self.setting("utility_engine", legacy)
             self.setting("listening_subscription", legacy)
-            self.assertIs(registry.get_provider("p5s19", is_new_session=True), claude)
-            self.assertEqual(registry.feature_engine("chat"), "claude")
+            self.assertIs(registry.get_provider("p5s19", is_new_session=True), google)
+            self.assertEqual(registry.feature_engine("chat"), "google")
             registry.normalize_settings()
             rows = dict((r[0], r[1]) for r in self.sql("SELECT key, value FROM settings WHERE key IN ('chat_engine','utility_engine','listening_subscription')"))
-            self.assertEqual(rows, {"chat_engine": "claude", "utility_engine": "auto", "listening_subscription": ""})
+            self.assertEqual(rows, {"chat_engine": "google", "utility_engine": "auto", "listening_subscription": ""})
 
-    def test_utility_auto_prefers_deepseek_key(self):
-        # A developer's .env may carry a real key; this test is about the stored setting only.
-        with patch.dict(os.environ, {"DEEPSEEK_API_KEY": ""}):
-            self.assertEqual(registry._utility_engine(), "claude")
-            self.setting("deepseek_api_key", "synthetic-key")
-            self.assertEqual(registry._utility_engine(), "deepseek")
-            self.setting("utility_engine", "claude")
-            self.assertEqual(registry._utility_engine(), "claude")
+    def test_utility_auto_prefers_chatgpt_when_configured(self):
+        registry._chatgpt = type("G", (), {"configured": lambda self: False})()
+        self.assertEqual(registry._utility_engine(), "google")
+        registry._chatgpt = type("G", (), {"configured": lambda self: True})()
+        self.assertEqual(registry._utility_engine(), "chatgpt")
+        self.setting("utility_engine", "google")
+        self.assertEqual(registry._utility_engine(), "google")
 
-    def test_refresh_claude_keeps_session_pointers(self):
-        claude = FakeProvider("claude", claude=True)
-        registry._primary = claude
-        self.sql("INSERT OR REPLACE INTO session_pointers (session_id, persona_id, engine, pointer) VALUES (19, 5, 'claude', 'cli-keep')")
-        asyncio.run(registry.refresh_claude_clients())
-        self.assertEqual(claude.forgot, ["*"])
-        self.assertEqual(self.sql("SELECT (SELECT pointer FROM session_pointers WHERE session_id = 19 AND persona_id = 5 AND engine = 'claude')")[0][0], "cli-keep")
+    def test_refresh_google_keeps_session_pointers(self):
+        google = FakeProvider("google", claude=True)
+        registry._primary = google
+        self.sql("INSERT OR REPLACE INTO session_pointers (session_id, persona_id, engine, pointer) VALUES (19, 5, 'google', 'cli-keep')")
+        asyncio.run(registry.refresh_google_clients())
+        self.assertEqual(google.forgot, ["*"])
+        self.assertEqual(self.sql("SELECT (SELECT pointer FROM session_pointers WHERE session_id = 19 AND persona_id = 5 AND engine = 'google')")[0][0], "cli-keep")
 
     def test_reasoning_setting_maps_to_sdk_options(self):
         self.assertEqual(agent_sdk._thinking_options(), {"thinking": {"type": "disabled"}})
@@ -409,10 +408,10 @@ class ApiTests(TempDB):
         c = self.client()
         self.setting("chat_engine", "codex")
         settings = c.get("/api/settings").json()
-        self.assertEqual(settings["chat_engine"], "claude")
+        self.assertEqual(settings["chat_engine"], "google")
         self.assertNotIn("chatgpt_enabled", settings)
         self.assertEqual(settings["chat_fallback"], "enabled")
-        for patch_body in ({"chat_engine": "codex"}, {"chatgpt_enabled": "1"}, {"chat_reasoning_claude": "huge"},
+        for patch_body in ({"chat_engine": "codex"}, {"chatgpt_enabled": "1"}, {"chat_reasoning_google": "huge"},
                            {"teaching_evaluator": "maybe"}, {"chat_main": "{}"}):
             self.assertEqual(c.put("/api/settings", json=patch_body).status_code, 422, patch_body)
 
@@ -428,15 +427,15 @@ class ApiTests(TempDB):
             self.assertEqual(c.put("/api/settings", json={"user_name": value}).status_code, 422)
         self.assertEqual(c.get("/api/settings").json()["user_name"], "")
 
-    def test_reasoning_change_refreshes_claude_without_clearing_sessions(self):
+    def test_reasoning_change_refreshes_google_without_clearing_sessions(self):
         c = self.client()
-        self.sql("INSERT OR REPLACE INTO session_pointers (session_id, persona_id, engine, pointer) VALUES (19, 5, 'claude', 'cli-keep')")
-        with patch.object(registry, "refresh_claude_clients", AsyncMock()) as refresh, \
+        self.sql("INSERT OR REPLACE INTO session_pointers (session_id, persona_id, engine, pointer) VALUES (19, 5, 'google', 'cli-keep')")
+        with patch.object(registry, "refresh_google_clients", AsyncMock()) as refresh, \
                 patch.object(registry, "drop_all_live_sessions", AsyncMock()) as drop_all:
-            self.assertEqual(c.put("/api/settings", json={"chat_reasoning_claude": "high"}).status_code, 200)
+            self.assertEqual(c.put("/api/settings", json={"chat_reasoning_google": "high"}).status_code, 200)
         refresh.assert_awaited_once()
         drop_all.assert_not_called()
-        self.assertEqual(self.sql("SELECT (SELECT pointer FROM session_pointers WHERE session_id = 19 AND persona_id = 5 AND engine = 'claude')")[0][0], "cli-keep")
+        self.assertEqual(self.sql("SELECT (SELECT pointer FROM session_pointers WHERE session_id = 19 AND persona_id = 5 AND engine = 'google')")[0][0], "cli-keep")
 
     def test_archiving_persona_drops_its_live_sessions(self):
         c = self.client()
@@ -446,12 +445,12 @@ class ApiTests(TempDB):
         self.assertIsNotNone(self.sql("SELECT archived_at FROM personas WHERE id = 5")[0][0])
         self.assertEqual(len(self.sql("SELECT id FROM sessions WHERE id = 19")), 1)
 
-    def test_engine_status_is_four_engines(self):
+    def test_engine_status_is_two_engines(self):
         status = self.client().get("/api/engines/status").json()
-        for engine in ("claude", "deepseek", "custom", "chatgpt"):
+        for engine in ("google", "chatgpt"):
             self.assertIn(engine, status)
         self.assertNotIn("account_label", status["chatgpt"])
-        for retired in ("codex", "providers", "feature_routes"):
+        for retired in ("claude", "deepseek", "custom", "codex", "providers", "feature_routes"):
             self.assertNotIn(retired, status)
         self.assertEqual(status["chat_fallback"], "enabled")
 

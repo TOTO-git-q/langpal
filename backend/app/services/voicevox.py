@@ -134,7 +134,34 @@ def synthesize(text: str, style_id: int, params: dict) -> bytes:
         query = client.post("/audio_query", params={"text": text, "speaker": style_id}).raise_for_status().json()
         query.update({key: params[key] for key in _PARAMS if key in params})
         query.update(outputSamplingRate=24000, outputStereo=False)
-        return client.post("/synthesis", params={"speaker": style_id}, json=query).raise_for_status().content
+        # Only the character presets request this. Keep listening material and
+        # older saved voices on the engine's unchanged single-render path.
+        whisper = params.get("whisper", 0) if style_id in (47, 48, 49) else 0
+        if whisper:
+            phrases = query["accent_phrases"]
+            for phrase in phrases:
+                if not phrase["moras"] or not (phrase.get("pause_mora") or phrase is phrases[-1]):
+                    continue
+                last = phrase["moras"][-1]
+                if last["pitch"] > 0:
+                    last["vowel_length"] *= 1.18
+                    if not phrase.get("is_interrogative"):
+                        last["pitch"] -= .04
+
+        def render(style):
+            return client.post("/synthesis", params={"speaker": style}, json=query).raise_for_status().content
+
+        voice = render(style_id)
+        if not whisper:
+            return voice
+        from .voice_timbre import mix_whisper
+        # Style 50 (内緒話) of the same ナースロボ＿タイプＴ speaker. Reuse *all*
+        # phoneme timings and pauses so consonants never sound twice.
+        try:
+            breath = render(50)
+        except httpx.HTTPError:
+            return voice
+        return mix_whisper(voice, breath, whisper)
 
 
 def stop() -> None:

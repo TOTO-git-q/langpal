@@ -70,6 +70,10 @@
             <div class="jm-top-line"><h1 id="jm-name"></h1><span class="jm-guests" id="jm-guests" role="group" aria-label="在场的人"></span></div>
             <span class="jm-status" id="jm-status" role="status"></span>
           </div>
+          <div class="jm-voice" role="group" aria-label="聊天配音">
+            <button type="button" id="jm-auto-read" aria-pressed="false" title="自动朗读聊天里的新回复">自动读</button>
+            <button type="button" id="jm-voice" title="试听和更换 Ame 的声音">配音</button>
+          </div>
           <div class="jm-top-tools">
             <div class="jm-dial" id="jm-dial" role="radiogroup" aria-label="聊天语言"></div>
             <button type="button" class="jm-dice" id="jm-dice" aria-pressed="false" aria-label="趣味模式"></button>
@@ -88,6 +92,8 @@
         <section class="jm-lesson" id="jm-lesson" hidden aria-label="正在上课">
           <header class="jm-lesson-head"><strong id="jm-lesson-title"></strong><button type="button" id="jm-lesson-stop">下课</button></header>
         </section>
+        <section class="jm-tblt" id="jm-tblt" hidden aria-label="微任务对话"></section>
+        <div class="jm-daily-bar" id="jm-daily-bar" hidden></div>
         <div class="jm-archive-bar" id="jm-archive-bar" hidden><span id="jm-archive-title"></span><button type="button" id="jm-archive-back">回到主聊天</button></div>
         <div class="jm-skywrap">
           <div class="jm-sky" id="jm-sky"><div class="jine-msgs" id="jine-messages" role="log" aria-live="off" aria-label="聊天记录"><div class="jm-cards" id="jm-cards"></div></div></div>
@@ -115,6 +121,7 @@
       dial: q('#jm-dial'), dice: q('#jm-dice'), course: q('#jine-course'), archivesBtn: q('#jm-archives'),
       more: q('#jm-more'), menu: q('#jm-menu'), addLanguage: q('#jm-add-language'), personaCard: q('#jm-persona-card'),
       lesson: q('#jm-lesson'), lessonTitle: q('#jm-lesson-title'), cards: q('#jm-cards'),
+      tbltBar: q('#jm-tblt'), dailyBar: q('#jm-daily-bar'),
       lessonStop: q('#jm-lesson-stop'), lessonStart: q('#jm-lesson-start'),
       archiveBar: q('#jm-archive-bar'), archiveTitle: q('#jm-archive-title'), archiveBack: q('#jm-archive-back'),
       sky: q('#jm-sky'), messages: q('#jine-messages'), latest: q('#jm-latest'), archivePanel: q('#jm-archive-panel'),
@@ -163,6 +170,7 @@
     renderStatus();
     // 课程项和「上课」要读接口：只在语言变了时重读（课程变了走 lp:teaching-settings / lp:lesson 事件）
     if (current !== courseLanguage) { courseLanguage = current; renderCourseTag(); void renderLessonStart(); }
+    if (els.tbltBar && els.dailyBar && current) void LP.teacherUI?.syncChatBanner?.(els.tbltBar, els.dailyBar, current);
   }
   let courseLanguage;
 
@@ -362,8 +370,37 @@
     if (!bubble.hasAttribute('tabindex')) bubble.tabIndex = 0;
   }
 
-  // 朗读一条：用设置里给这门语言配的听力声音念出来。是她的消息，角色窗口里她就对着口型念
-  let speech = null;   // { audio, btn, url }
+  // 主聊天的自动朗读单独选择，保留小窗 ♪ 的开关和原有默认值。
+  const AUTO_KEY = 'lp.chat.autoread';
+  let autoRead = false;
+  function wireVoice() {
+    const toggle = els.root.querySelector('#jm-auto-read');
+    const paint = () => toggle.setAttribute('aria-pressed', String(autoRead));
+    try { autoRead = localStorage.getItem(AUTO_KEY) === '1'; } catch { /* session only */ }
+    paint();
+    toggle.onclick = () => {
+      autoRead = !autoRead;
+      try { localStorage.setItem(AUTO_KEY, autoRead ? '1' : '0'); } catch { /* session only */ }
+      paint();
+      if (!autoRead) LP.stage?.stopSpeech();
+      else if (main?.language) void LP.api.warmSpeech(main.language).catch(() => {});
+    };
+    global.addEventListener('storage', ev => {
+      if (ev.key !== AUTO_KEY) return;
+      autoRead = ev.newValue === '1';
+      if (!autoRead) LP.stage?.stopSpeech();
+      paint();
+    });
+    els.root.querySelector('#jm-voice').onclick = () => {
+      stopSpeech();
+      LP.stage?.stopSpeech();
+      LP.settings.open('voice');
+    };
+  }
+
+  // Keep ownership from request through playback. A late reply after stop or
+  // a second click must not take the audio focus back.
+  let speech = null;
   let warmedAt = 0;
   function warmSpeech(id) {                      // 本机声音模型冷启动要二三十秒：鼠标移上来就先让它加载
     if (id == null || Date.now() - warmedAt < 5 * 60 * 1000) return;
@@ -374,31 +411,45 @@
     if (!speech) return;
     const { audio, btn, url } = speech;
     speech = null;
-    audio.pause(); URL.revokeObjectURL(url);
+    audio?.pause();
+    if (url) URL.revokeObjectURL(url);
+    delete btn.dataset.busy;
     btn.textContent = '朗读'; btn.classList.remove('saved');
   }
   async function speak(btn, id, row) {
     if (speech && speech.btn === btn) { stopSpeech(); return; }
     stopSpeech();
+    const wasAuto = LP.stage?.speakingId === id;
     LP.stage?.stopSpeech();   // 角色窗口正在自动念的那条先停，两段声音不叠在一起
-    if (id == null || btn.dataset.busy) return;
+    if (id == null || wasAuto) return;
+    const job = speech = { btn };
     btn.dataset.busy = '1'; btn.textContent = '准备中';
     try {
-      const url = URL.createObjectURL(await LP.api.messageSpeech(id));
-      const audio = new Audio(url);
+      const blob = await LP.api.messageSpeech(id);
+      if (speech !== job) return;
+      job.url = URL.createObjectURL(blob);
+      const audio = job.audio = new Audio(job.url);
       const who = persona(Number(String(row.dataset.speaker || '').replace(/^p/, '')));
       audio.dataset.voice = reacts(who) ? 'stage' : 'off';
       audio.addEventListener('ended', () => { if (speech?.audio === audio) stopSpeech(); });
-      speech = { audio, btn, url };
+      audio.addEventListener('error', () => { if (speech === job) stopSpeech(); });
       btn.textContent = '停'; btn.classList.add('saved');
       LP.stage?.voice(audio);
       await audio.play();
     } catch (e) {
-      if (speech?.btn === btn) stopSpeech();
-      if (e?.message) console.warn('speech:', e.message);
+      if (speech !== job) return;
+      stopSpeech();
+      LP.toast?.(e?.status ? e.message : '这句没读出来，请再试一次。');
       btn.textContent = '念不了';
-      setTimeout(() => { if (!speech || speech.btn !== btn) btn.textContent = '朗读'; }, 2600);
-    } finally { delete btn.dataset.busy; }
+      setTimeout(() => { if (btn.textContent === '念不了') btn.textContent = '朗读'; }, 2600);
+    } finally { if (speech === job) delete btn.dataset.busy; }
+  }
+
+  function autoSpeechState(id, state) {
+    const btn = document.getElementById('msg-' + id)?.querySelector('[data-action="speak"]');
+    if (!btn || speech?.btn === btn) return;
+    btn.textContent = state === 'pending' ? '准备中' : state === 'playing' ? '停' : '朗读';
+    btn.classList.toggle('saved', state === 'playing');
   }
 
   function onTokenClick(ev, span, token, sentence) {
@@ -906,6 +957,7 @@
       activeTurns.delete(turn);
       turn.spoke = shown.length > 0;
       noteActivity();
+      if (els.tbltBar && els.dailyBar && main?.language) void LP.teacherUI?.syncChatBanner?.(els.tbltBar, els.dailyBar, main.language);
       if (reloadAfterTurn && !activeTurns.size && !archive) { reloadAfterTurn = false; void loadHistory(); }
       if (!pendingCount) return;
       void refreshPending();
@@ -956,14 +1008,14 @@
           if (d.sticker) { const { row, line, meta } = makeRow({ mine: false, who: s.persona, time: new Date() }); line.insertBefore(stampImg(d.sticker), meta); placeLive(row); }
         }
         shown.push(d.message_id);
-        if (reacts(s.persona)) {
-          const text = d.text || s.bubbles[d.bubble ?? 0]?.text || '';
-          const show = via === 'stage' || !els.root?.classList.contains('active');
-          const speak = show && LP.stage.voiceOn() && Boolean(text);
+        const text = d.text || s.bubbles[d.bubble ?? 0]?.text || '';
+        const show = via === 'stage' || !els.root?.classList.contains('active');
+        const animate = reacts(s.persona);
+        const speak = (show ? animate && LP.stage.voiceOn() : autoRead) && /[\p{L}\p{N}]/u.test(text);
+        if (animate) {
           stage('bubble', { mood: guardMood, sticker: d.sticker || null, text, message_id: d.message_id, language: d.language || s.language, show, speak });
-          if (speak) LP.stage.speak(d.message_id);
-        }
-        else stage('other');
+        } else stage('other');
+        if (speak) LP.stage?.speak(d.message_id, animate);
         showTyping();
         noteActivity();
         if (follow) scrollBottom();
@@ -979,9 +1031,22 @@
       onInterrupted: () => { finish(null); stage('interrupted'); },
       onError: (d) => {
         // 一个字都没回：是这条没发出去，标在那条消息上；回了一半才在下面写一行。原始错误只进控制台
-        if (d?.message) console.warn('chat:', d.message);
-        if (onFail && !shown.length) { finish(null); onFail(); return; }
-        finish('没说完');
+        const rawMsg = d?.message || '';
+        if (rawMsg) console.warn('chat:', rawMsg);
+        const cleanMsg = rawMsg.replace(/^(?:聊天引擎暂时不可用：|降级引擎也失败了：)\s*/, '');
+        const authHint = /登录\s*Google|登录\s*ChatGPT|请先在\s*设置|请先连接/.test(cleanMsg);
+        if (onFail && !shown.length) {
+          if (eager && authHint) {
+            LP.toast?.(cleanMsg);
+            finish(cleanMsg);
+            note.classList.add('error');
+          } else {
+            finish(null);
+          }
+          onFail();
+          return;
+        }
+        finish(authHint ? cleanMsg : '没说完');
         note.classList.add('error');
       },
     });
@@ -1057,6 +1122,7 @@
   // ---------- 对外入口 ----------
   function mount(root) {
     renderShell(root);
+    wireVoice();
     wireComposer();
     document.addEventListener('lp:teaching-settings', renderCourseTag);
     document.addEventListener('lp:teaching-ready', renderCourseTag);
@@ -1086,6 +1152,6 @@
   async function refreshMain() { await loadMain(); }
 
   global.LP = global.LP || {};
-  global.LP.jine = { mount, say, personasChanged, refreshMain, loadHistory, renderTopbar, openMessage, opened, refreshPending, stopSpeech,
+  global.LP.jine = { mount, say, personasChanged, refreshMain, loadHistory, renderTopbar, openMessage, opened, refreshPending, stopSpeech, autoSpeechState,
     proactiveNow: () => { proactiveQuietUntil = 0; return refreshPending(); } };
 })(window);

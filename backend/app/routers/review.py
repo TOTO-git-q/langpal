@@ -102,7 +102,7 @@ def queue(language: LanguageTag, kinds: str = Query("", max_length=200), limit: 
 
 class Reveal(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    answer: Annotated[StrictInt, Field(ge=0, le=4)] | Annotated[str, Field(max_length=200)] | None = None
+    answer: Annotated[StrictInt, Field(ge=0, le=14)] | Annotated[str, Field(max_length=200)] | None = None
     gave_up: bool = False
 
 
@@ -115,7 +115,7 @@ def reveal(card_id: int, body: Reveal | None = None):
 class Grade(BaseModel):
     model_config = ConfigDict(extra="forbid")
     rating: Annotated[StrictInt, Field(ge=1, le=4)] | None = None
-    answer: Annotated[StrictInt, Field(ge=0, le=4)] | Annotated[str, Field(max_length=200)] | None = None
+    answer: Annotated[StrictInt, Field(ge=0, le=14)] | Annotated[str, Field(max_length=200)] | None = None
     answer_ms: Annotated[StrictInt, Field(ge=0, le=3_600_000)] | None = None
     request_id: Annotated[str, Field(min_length=8, max_length=80)]
 

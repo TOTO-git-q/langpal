@@ -17,9 +17,17 @@
     const result = await call(LP.api.getLesson());
     return request === revision ? store(result.lesson || null) : lesson;
   }
-  async function start(language, lessonId) {
+  async function start(language, lessonId, options = {}) {
     try {
-      const result = await call(LP.api.startLesson({language, ...(lessonId ? {lesson_id: lessonId} : {})}));
+      if (options.courseId) {
+        const cur = await LP.api.getCourse(language).catch(() => null);
+        if (cur?.teaching?.preset_id !== options.courseId || cur?.teaching?.mode !== 'ambient') {
+          await LP.api.saveCourse(language, { mode: 'ambient', preset: options.courseId });
+          document.dispatchEvent(new Event('lp:teaching-settings'));
+        }
+      }
+      const payload = { language, ...(lessonId ? { lesson_id: lessonId } : {}), ...(options.mode ? { mode: options.mode } : {}) };
+      const result = await call(LP.api.startLesson(payload));
       ++revision;
       const view = store(result.lesson || null);
       LP.appShell.switchTab('course');

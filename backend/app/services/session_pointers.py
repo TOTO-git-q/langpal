@@ -39,7 +39,7 @@ def parse(session_key: str) -> tuple[int, int] | None:
     return (int(match.group(1)), int(match.group(2))) if match else None
 
 
-def get(session_key: str, engine: str = "claude") -> str | None:
+def get(session_key: str, engine: str = "google") -> str | None:
     parts = parse(session_key)
     if parts is None:
         return None
@@ -50,7 +50,7 @@ def get(session_key: str, engine: str = "claude") -> str | None:
     return row[0] if row else None
 
 
-def set(session_key: str, pointer: str | None, engine: str = "claude") -> None:  # noqa: A001 - 约定的接口名
+def set(session_key: str, pointer: str | None, engine: str = "google") -> None:  # noqa: A001 - 约定的接口名
     parts = parse(session_key)
     if parts is None:
         return
@@ -93,7 +93,7 @@ def clear(session_key: str | None = None, *, persona_id: int | None = None, sess
     return count
 
 
-def info(session_key: str, engine: str = "claude") -> dict | None:
+def info(session_key: str, engine: str = "google") -> dict | None:
     parts = parse(session_key)
     if parts is None:
         return None
@@ -104,7 +104,7 @@ def info(session_key: str, engine: str = "claude") -> dict | None:
     return {"pointer": row[0], "created_at": row[1], "turns": row[2]} if row else None
 
 
-def count_turn(session_key: str, engine: str = "claude") -> None:
+def count_turn(session_key: str, engine: str = "google") -> None:
     """这把原生会话上完整跑完了一轮（没有指针就什么都不做）。"""
     parts = parse(session_key)
     if parts is None:
@@ -116,7 +116,7 @@ def count_turn(session_key: str, engine: str = "claude") -> None:
         conn.commit()
 
 
-def due_for_rotation(session_key: str, engine: str = "claude", *, before_message_id: int | None = None) -> dict | None:
+def due_for_rotation(session_key: str, engine: str = "google", *, before_message_id: int | None = None) -> dict | None:
     """该换一段新的原生会话了吗？是 → 返回指针信息（附 age_days），否 → None。
     before_message_id：算"最后一条消息"时不看这条及以后的（这一轮刚发来的那批不算打破安静）。"""
     current = info(session_key, engine)

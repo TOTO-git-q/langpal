@@ -80,6 +80,28 @@ def _envelope_fast(x: np.ndarray, rate: int, attack: float, release: float) -> n
     return np.interp(np.arange(len(x)) / hop, np.arange(len(env)), env)
 
 
+def mix_whisper(data: bytes, whisper: bytes, amount: float) -> bytes:
+    """Mix a time-aligned whisper from the same speaker, strongest at phrase ends."""
+    x, rate = _read(data)
+    y, other_rate = _read(whisper)
+    if rate != other_rate or len(x) != len(y) or len(x) < rate // 100:
+        return data
+    # Keep the voiced track in front. A whisper has very prominent sibilants.
+    y = _shape(y, rate, lambda f: -6 * (f / 4800)**2 / (1 + (f / 4800)**2))
+    power = np.mean(x*x)
+    y *= min(2.0, np.sqrt(power / (np.mean(y*y) + 1e-12)))
+    # The difference between fast and slow envelopes picks up decaying syllables.
+    fast = _envelope_fast(x, rate, .005, .025)
+    slow = _envelope_fast(x, rate, .005, .145)
+    tail = np.clip(1 - fast / (slow + 1e-6), 0, 1)
+    mixed = x + amount * (.68 + .90 * tail) * y
+    mixed *= np.sqrt(power / (np.mean(mixed*mixed) + 1e-12))
+    peak = np.max(np.abs(mixed))
+    if peak > .93:
+        mixed *= .93 / peak
+    return apply(_write(mixed, rate), {"nasal": .85, "close": 2.8})
+
+
 def apply(data: bytes, params: dict, seed: int = 7) -> bytes:
     x, rate = _read(data)
     if not len(x):

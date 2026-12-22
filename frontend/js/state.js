@@ -9,7 +9,7 @@
     personas: [],
     currentPersonaId: null,
     currentSessionId: null,
-    health: { status: 'unknown', mode: 'mock', engine: 'agent_sdk', degraded: false },
+    health: { status: 'unknown', mode: 'mock', engine: 'google', degraded: false },
   };
 
   function getPersona(id) {

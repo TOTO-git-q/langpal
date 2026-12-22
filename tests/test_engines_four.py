@@ -1,8 +1,8 @@
-"""四个聊天引擎（Claude / DeepSeek / 自定义端点 / ChatGPT 账号）的离线回归：临时 SQLite + 假 provider。
+"""双引擎（Google Antigravity / ChatGPT 账号）的离线回归：临时 SQLite + 假 provider。
 
-覆盖：chatgpt 出错的降级顺序与半开重试；思考档位从接口读、读不到时标 default；保存只接受读到的档位；
-SIWC 接口的来源检查；登录 begin 链接由授权运行时自己的本机端口应答（不经过全局访问守卫）。
-不读写真实的 %LOCALAPPDATA%\\LangPal\\siwc，不联网。
+覆盖：google <-> chatgpt 降级顺序与半开重试；utility_engine=auto 优先 chatgpt 兜底 google；
+思考档位从接口读、读不到时标 default；保存只接受读到的档位；Google 账号路由与 SIWC 路由。
+不触碰真实登录态，不联网。
 """
 import asyncio
 import json
@@ -25,9 +25,10 @@ from app.services import model_catalog, model_reasoning, workspace_agent_siwc_au
 
 
 class Fake:
-    def __init__(self, healthy=True, claude=False):
+    def __init__(self, healthy=True, google=False, configured=True):
         self.healthy, self.forgot = healthy, []
-        if claude:
+        self._configured = configured
+        if google:
             async def forget_session(key):
                 self.forgot.append(key)
             self.forget_session = forget_session
@@ -36,7 +37,7 @@ class Fake:
         self.forgot.append(key)
 
     def configured(self):
-        return True
+        return self._configured
 
     async def health(self):
         return self.healthy
@@ -51,7 +52,7 @@ class TempDB(unittest.TestCase):
         conn.executescript((ROOT / "backend/db/schema.sql").read_text(encoding="utf-8"))
         conn.execute("INSERT INTO personas (id, name, language, profile_json) VALUES (5, 'Tester', 'ja', '{}')")
         conn.execute("INSERT INTO sessions (id, persona_id, language) VALUES (19, 5, 'ja')")
-        conn.execute("INSERT INTO session_pointers (session_id, persona_id, engine, pointer) VALUES (19, 5, 'claude', 'cli-old')")
+        conn.execute("INSERT INTO session_pointers (session_id, persona_id, engine, pointer) VALUES (19, 5, 'google', 'cli-old')")
         conn.commit()
         conn.close()
         p = patch.object(db, "DB_PATH", self.path)
@@ -65,7 +66,7 @@ class TempDB(unittest.TestCase):
         registry._session_engine.clear()
         registry._session_intended.clear()
         registry._pinned_at.clear()
-        registry._primary = registry._fallback = registry._custom = registry._chatgpt = None
+        registry._primary = registry._chatgpt = None
 
     def setting(self, key, value):
         conn = sqlite3.connect(self.path)
@@ -82,48 +83,53 @@ class TempDB(unittest.TestCase):
             conn.close()
 
 
-class ChatGPTFallbackTests(TempDB):
-    def test_chatgpt_falls_back_to_claude_then_deepseek(self):
-        gpt, claude, ds = Fake(), Fake(claude=True), Fake()
-        registry._chatgpt, registry._primary, registry._fallback = gpt, claude, ds
+class DualEngineFallbackTests(TempDB):
+    def test_chatgpt_falls_back_to_google_and_half_open_recovers(self):
+        gpt, google = Fake(), Fake(google=True)
+        registry._chatgpt, registry._primary = gpt, google
         self.setting("chat_engine", "chatgpt")
         key = "p5s19"
         self.assertIs(registry.get_provider(key, is_new_session=False), gpt)
-        self.assertIs(asyncio.run(registry.report_failure(key, RuntimeError("429"))), claude)
-        self.assertIn(key, gpt.forgot)  # 离开 chatgpt 只丢内存历史（它没有原生会话指针）
-        self.assertEqual(self.value("SELECT degraded FROM (SELECT value AS degraded FROM settings WHERE key='degraded')"), "1")
-        # 半开重试：到点后回到意向引擎 chatgpt，离开 claude 作废它的原生指针
+        self.assertIs(asyncio.run(registry.report_failure(key, RuntimeError("429"))), google)
+        self.assertIn(key, gpt.forgot)
+        self.assertEqual(self.value("SELECT value FROM settings WHERE key='degraded'"), "1")
         registry._pinned_at[key] -= registry._RETRY_INTENDED_AFTER_SEC + 1
         self.assertIs(asyncio.run(self._provider_in_loop(key)), gpt)
-        self.assertIsNone(self.value("SELECT (SELECT pointer FROM session_pointers WHERE session_id = 19 AND persona_id = 5 AND engine = 'claude')"))
+        self.assertIsNone(self.value("SELECT pointer FROM session_pointers WHERE session_id = 19 AND persona_id = 5 AND engine = 'google'"))
         registry.report_recovery(key)
         self.assertEqual(self.value("SELECT value FROM settings WHERE key='degraded'"), "0")
-        # Claude 不可用时直接落到 DeepSeek
-        claude.healthy = False
-        self.assertIs(asyncio.run(registry.report_failure(key, RuntimeError("down"))), ds)
-        # 两个都不可用：不降级，原样报错
-        registry._session_engine[key] = "chatgpt"
-        ds.healthy = False
+        google.healthy = False
         self.assertIsNone(asyncio.run(registry.report_failure(key, RuntimeError("down"))))
+
+    def test_google_falls_back_to_chatgpt(self):
+        gpt, google = Fake(), Fake(google=True)
+        registry._chatgpt, registry._primary = gpt, google
+        self.setting("chat_engine", "google")
+        key = "p5s19"
+        self.assertIs(registry.get_provider(key, is_new_session=False), google)
+        self.assertIs(asyncio.run(registry.report_failure(key, RuntimeError("rate_limit"))), gpt)
+        self.assertIn(key, google.forgot)
+        self.assertIsNone(self.value("SELECT pointer FROM session_pointers WHERE session_id = 19 AND persona_id = 5 AND engine = 'google'"))
 
     async def _provider_in_loop(self, key):
         return registry.get_provider(key, is_new_session=False)
 
-    def test_chatgpt_accepted_for_every_feature_and_codex_is_claude(self):
-        self.setting("chat_engine", "chatgpt")
-        self.setting("utility_engine", "chatgpt")
-        self.setting("listening_subscription", "chatgpt")
+    def test_legacy_engines_normalize_to_google_and_utility_prefers_chatgpt(self):
+        self.setting("chat_engine", "claude")
+        self.setting("utility_engine", "deepseek")
+        self.setting("listening_subscription", "custom")
         registry.normalize_settings()
-        self.assertEqual(registry.feature_engine("chat"), "chatgpt")
+        self.assertEqual(registry.feature_engine("chat"), "google")
+        self.assertEqual(registry.feature_engine("listening"), "google")
+        registry._chatgpt = Fake(configured=True)
         self.assertEqual(registry.feature_engine("utility"), "chatgpt")
-        self.assertEqual(registry.feature_engine("listening"), "chatgpt")
-        self.setting("chat_engine", "codex")
-        self.assertEqual(registry.feature_engine("chat"), "claude")
+        registry._chatgpt = Fake(configured=False)
+        self.assertEqual(registry.feature_engine("utility"), "google")
 
 
 class ReasoningTests(TempDB):
     def test_levels_come_from_the_api_or_are_marked_default(self):
-        api = model_reasoning.decorate("deepseek", [
+        api = model_reasoning.decorate("google", [
             {"id": "thinker", "label": "Thinker", "reasoning": model_reasoning.options({"supported_reasoning_levels": ["minimal", "high"]})},
             {"id": "plain", "label": "Plain"},
         ])
@@ -132,41 +138,29 @@ class ReasoningTests(TempDB):
         self.assertEqual(api[1]["reasoning"]["source"], "default")
         self.assertEqual([x["id"] for x in api[1]["reasoning"]["levels"]], list(model_reasoning.DEFAULT_LEVELS))
 
-    def test_saved_choice_is_bound_to_connection_and_model(self):
-        reasoning = model_reasoning.options({"supported_reasoning_levels": ["minimal", "high"]})
-        with self.assertRaises(ValueError):
-            model_reasoning.save("custom", "thinker", "medium", reasoning)
-        self.setting("custom_base_url", "https://one.example/v1")
-        model_reasoning.save("custom", "thinker", "minimal", reasoning)
-        self.assertEqual(model_reasoning.get_effort("custom", "thinker"), "minimal")
-        self.assertIsNone(model_reasoning.get_effort("custom", "other-model"))
-        self.setting("custom_base_url", "https://two.example/v1")
-        self.assertIsNone(model_reasoning.get_effort("custom", "thinker"))
-
-    def test_claude_choice_writes_the_chat_settings(self):
-        reasoning = model_reasoning.options({"supportedEffortLevels": ["low", "high", "max"]})
-        model_reasoning.save("claude", "opus", "max", reasoning)
-        self.assertEqual(self.value("SELECT value FROM settings WHERE key='chat_model_claude'"), "opus")
-        self.assertEqual(self.value("SELECT value FROM settings WHERE key='chat_reasoning_claude'"), "max")
-        from app.providers import agent_sdk
-        self.assertEqual(agent_sdk._thinking_options(), {"effort": "max"})
-        model_reasoning.save("claude", "opus", None, reasoning)
-        self.assertEqual(agent_sdk._thinking_options(), {"thinking": {"type": "disabled"}})
+    def test_google_choice_writes_the_chat_settings(self):
+        reasoning = model_reasoning.options({"supported_reasoning_levels": ["low", "high"]})
+        model_reasoning.save("google", "gemini-4-neon", "high", reasoning)
+        self.assertEqual(self.value("SELECT value FROM settings WHERE key='chat_model_google'"), "gemini-4-neon")
+        self.assertEqual(self.value("SELECT value FROM settings WHERE key='chat_reasoning_google'"), "high")
+        self.assertEqual(model_reasoning.get_effort("google", "gemini-4-neon"), "high")
 
     def test_models_endpoint_and_reasoning_endpoint(self):
         from fastapi.testclient import TestClient
         from app import main
-        rows = [{"id": "deepseek-chat", "label": "deepseek-chat"},
-                {"id": "deepseek-reasoner", "label": "R", "reasoning": {"levels": [{"id": "high", "label": "high"}], "default": "high"}}]
+        rows = [{"id": "gemini-4-neon", "label": "Gemini 4 Neon",
+                 "reasoning": {"levels": [{"id": "high", "label": "high"}], "default": "high"}},
+                {"id": "gemini-pro-orchestrator", "label": "Orchestrator"}]
         client = TestClient(main.app, base_url="http://127.0.0.1:8787")
         with patch.object(model_catalog, "discover", AsyncMock(side_effect=lambda engine, transport=None: [dict(r) for r in rows])):
-            body = client.get("/api/engines/deepseek/models").json()["models"]
-            self.assertEqual([m["reasoning"]["source"] for m in body], ["default", "api"])
-            self.assertEqual(client.post("/api/engines/deepseek/reasoning", json={"model": "deepseek-reasoner", "effort": "low"}).status_code, 422)
-            ok = client.post("/api/engines/deepseek/reasoning", json={"model": "deepseek-reasoner", "effort": "high"})
+            body = client.get("/api/engines/google/models").json()["models"]
+            self.assertEqual([m["reasoning"]["source"] for m in body], ["api", "default"])
+            self.assertEqual(client.post("/api/engines/google/reasoning", json={"model": "gemini-4-neon", "effort": "low"}).status_code, 422)
+            ok = client.post("/api/engines/google/reasoning", json={"model": "gemini-4-neon", "effort": "high"})
             self.assertEqual(ok.status_code, 200)
             self.assertEqual(ok.json()["reasoning"]["selected"], "high")
-            self.assertEqual(model_reasoning.get_effort("deepseek", "deepseek-reasoner"), "high")
+            self.assertEqual(model_reasoning.get_effort("google", "gemini-4-neon"), "high")
+            self.assertEqual(client.get("/api/engines/claude/models").status_code, 404)
             self.assertEqual(client.get("/api/engines/codex/models").status_code, 404)
 
     def test_chatgpt_models_come_from_the_account_catalog(self):
@@ -181,6 +175,38 @@ class ReasoningTests(TempDB):
             with self.assertRaises(ValueError):
                 asyncio.run(model_reasoning.save_chatgpt("not-listed", None))
             self.assertEqual(asyncio.run(model_reasoning.save_chatgpt("gpt-a", "low"))["reasoning"]["selected"], "low")
+
+
+class GoogleRouteTests(TempDB):
+    def test_google_auth_and_usage_routes(self):
+        from fastapi.testclient import TestClient
+        from app import main
+        fake = AsyncMock()
+        fake.probe_auth = AsyncMock(return_value={"installed": True, "available": True, "authorized": True, "authorization_state": "authorized", "model": "gemini-4-neon", "reasoning": "medium"})
+        fake.start_login = AsyncMock(return_value={"installed": True, "available": True, "authorized": False, "authorization_state": "pending", "expires_in": 300})
+        fake.cancel_login = AsyncMock(return_value={"installed": True, "available": False, "authorized": False, "authorization_state": "unauthenticated"})
+        fake.usage = AsyncMock(return_value={"available": True, "five_hour_pct": 4.0, "seven_day_pct": 28.0})
+        with patch.object(registry, "_get_primary", return_value=fake):
+            c = TestClient(main.app, base_url="http://127.0.0.1:8787")
+            self.assertEqual(c.get("/api/engines/google/status?probe=1").json()["authorization_state"], "authorized")
+            self.assertEqual(c.post("/api/engines/google/login").json()["authorization_state"], "pending")
+            self.assertEqual(c.post("/api/engines/google/cancel").json()["authorization_state"], "unauthenticated")
+            self.assertEqual(c.get("/api/usage").json()["five_hour_pct"], 4.0)
+
+    def test_normalize_settings_and_plan_provider_validation(self):
+        from pydantic import ValidationError
+        from app.routers.workspace_agent import Plan
+
+        self.setting("engine", "claude")
+        self.setting("chat_engine", "deepseek")
+        self.assertEqual(registry.engines_status()["current_engine"], "google")
+        registry.normalize_settings()
+        self.assertEqual(self.value("SELECT value FROM settings WHERE key='engine'"), "google")
+        self.assertEqual(self.value("SELECT value FROM settings WHERE key='chat_engine'"), "google")
+
+        self.assertEqual(Plan(provider="google", message="hi").provider, "google")
+        with self.assertRaises(ValidationError):
+            Plan(provider="claude", message="hi")
 
 
 class SiwcRouteTests(TempDB):
@@ -199,7 +225,6 @@ class SiwcRouteTests(TempDB):
             self.assertEqual(c.get("/api/workspace-agent/siwc/status", headers={"Sec-Fetch-Site": "cross-site"}).status_code, 403)
             remote = self.client(client=("192.168.1.20", 50000))
             self.assertEqual(remote.get("/api/workspace-agent/siwc/status").status_code, 403)
-            # 会改状态的 POST 还要求 Origin 和 Host 完全对上
             self.assertEqual(c.post("/api/workspace-agent/siwc/login", json={"approved": True}).status_code, 403)
 
     def test_login_link_is_served_by_the_runtime_not_fastapi(self):

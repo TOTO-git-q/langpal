@@ -5,7 +5,7 @@ from contextlib import closing
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 from ..db import get_conn
@@ -24,6 +24,8 @@ _preview_lock = asyncio.Lock()
 def get_character_voice(response: Response):
     response.headers['Cache-Control'] = 'no-store'
     return {'saved': character_voice.load(), 'defaults': character_voice.DEFAULTS,
+            'presets': character_voice.PRESETS, 'original': character_voice.ORIGINAL,
+            'samples': character_voice.SAMPLES, 'english_voices': listening_tts.kokoro_voices('en'),
             'voicevox': {'available': voicevox.available(), 'running': voicevox.running()}}
 
 
@@ -43,9 +45,19 @@ def voicevox_speakers():
         raise HTTPException(502, '合成失败') from None
 
 
+@character_router.patch('/character')
+def change_language_voice(body: character_voice.JapaneseVoice | character_voice.EnglishVoice, response: Response):
+    if isinstance(body, character_voice.EnglishVoice) and character_voice.english_config(body) is None:
+        raise HTTPException(503, '找不到这组英语声音，请换一个音色。')
+    if isinstance(body, character_voice.JapaneseVoice) and not voicevox.available():
+        raise HTTPException(503, '日语配音引擎不可用。')
+    character_voice.save(body)
+    return get_character_voice(response)
+
+
 class CharacterPreview(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
-    text: str = Field(min_length=2, max_length=480)
+    text: str = Field(min_length=1, max_length=480)
 
 
 class JapanesePreview(CharacterPreview):
@@ -59,22 +71,35 @@ class EnglishPreview(CharacterPreview):
 
 
 def _character_preview(body: JapanesePreview | EnglishPreview) -> bytes:
-    lines = [Line(speaker='A', text=body.text)]
+    text = character_voice.spoken_text(body.text, body.language)
+    if not text:
+        raise HTTPException(422, '请写一句想听的话。')
+    lines = [Line(speaker='A', text=text)]
     if isinstance(body, JapanesePreview):
         if not voicevox.available():
             raise HTTPException(503, '没有找到 VOICEVOX')
         return listening_tts.synthesize(character_voice.japanese_config(body.voice), 'ja', lines)
     config = character_voice.english_config(body.voice)
     if config is None:
-        raise HTTPException(503, '合成失败')
+        raise HTTPException(503, '找不到这组英语声音，请换一个音色。')
     return voice_timbre.synthesize(config, 'en', lines, body.voice.model_dump())
 
 
 @character_router.post('/preview')
-async def character_preview(body: Annotated[JapanesePreview | EnglishPreview, Field(discriminator='language')]):
-    if _preview_lock.locked():
-        raise HTTPException(409, '合成失败')
+async def character_preview(body: Annotated[JapanesePreview | EnglishPreview, Field(discriminator='language')],
+                            request: Request):
+    # Only ship short, pre-rendered preset samples. A different text or a
+    # single changed slider always takes the same synthesis path as chat.
+    if body.text == character_voice.SAMPLES[body.language]:
+        path = character_voice.sample_path(body.language, body.voice)
+        if path.is_file():
+            return Response(await asyncio.to_thread(path.read_bytes), media_type='audio/wav',
+                            headers={'Cache-Control': 'no-store'})
     async with _preview_lock:
+        # A new choice may arrive while an older, cancelled synthesis is
+        # finishing. Skip abandoned requests instead of rendering a backlog.
+        if await request.is_disconnected():
+            return Response(status_code=499)
         task = asyncio.create_task(asyncio.to_thread(_character_preview, body))
         try:
             audio = await asyncio.shield(task)

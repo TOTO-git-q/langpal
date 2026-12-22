@@ -18,8 +18,9 @@ from pydantic import BaseModel
 
 from .. import image_utils
 from ..db import AVATAR_DIR, get_conn
-from ..providers.agent_sdk import REASONING_LEVELS
 from ..providers.registry import ENGINES, FALLBACK_CHOICES, UTILITY_CHOICES
+
+REASONING_LEVELS = ("off", "low", "medium", "high", "xhigh", "max")
 from ..services import languages, lore
 from ..services import course
 from ..services.provider_urls import is_private_host
@@ -71,10 +72,10 @@ _LEARNING_SETTINGS = {
     "review_mix": (1, _flag, "0 或 1"),
     "reading_questions_first": (0, _flag, "0 或 1"),
 }
-_CLAUDE_SETTINGS = ("chat_model_claude", "chat_reasoning_claude")
-_SETTING_DEFAULTS = {"chat_engine": "claude", "utility_engine": "auto", "chat_fallback": "enabled",
-                     "chat_model_claude": "sonnet", "chat_reasoning_claude": "off",
+_SETTING_DEFAULTS = {"chat_engine": "google", "utility_engine": "auto", "chat_fallback": "enabled",
+                     "chat_model_google": "", "chat_reasoning_google": "", "vision_engine": "google",
                      "user_name": ""}
+_GOOGLE_SETTINGS = ("chat_model_google", "chat_reasoning_google")
 # 事件 hook（docs/LORE-AND-HOOKS.md 2.5）：总开关 + 她主动发消息的节流。键 -> (默认, 下限, 上限)
 _HOOK_INT_SETTINGS = {"hooks_say_daily_cap": (4, 0, 50), "hooks_say_min_gap_minutes": (30, 0, 1440)}
 
@@ -336,7 +337,7 @@ async def get_settings():
                 settings[key] = value
         for key in set(_SECRET_KEYS) - _DEDICATED_SETTINGS:
             settings.setdefault(key, None)
-        # 没存过的引擎相关键按实际生效的默认值显示；库里遗留的 chatgpt/codex 显示成 claude。
+        # 没存过的引擎相关键按实际生效的默认值显示；库里遗留的旧引擎显示成 google。
         from ..providers.registry import normalize_engine
 
         if "chat_engine" in settings:
@@ -348,12 +349,6 @@ async def get_settings():
             settings.setdefault(key, default)
         for key, (default, _, _) in _LEARNING_SETTINGS.items():
             settings.setdefault(key, default)
-        # deepseek_api_key 的 .env 兜底：settings 库里没配才看 .env（和 provider 侧的
-        # 解析顺序一致），前端只关心"有没有配置"，不关心来源。
-        if settings.get("deepseek_api_key") is None:
-            env_val = os.environ.get("DEEPSEEK_API_KEY", "").strip()
-            if env_val:
-                settings["deepseek_api_key"] = _mask_secret(env_val)
         return settings
     finally:
         conn.close()
@@ -372,16 +367,16 @@ async def put_settings(patch: dict):
         raise HTTPException(422, "聊天引擎只能选 " + " / ".join(ENGINES))
     if "utility_engine" in patch and patch["utility_engine"] not in UTILITY_CHOICES:
         raise HTTPException(422, "杂活引擎只能选 " + " / ".join(UTILITY_CHOICES))
-    if "vision_engine" in patch and patch["vision_engine"] not in ("none", "claude"):
-        raise HTTPException(422, "看图引擎只能选 claude 或 none")
+    if "vision_engine" in patch and patch["vision_engine"] not in ("none", "google"):
+        raise HTTPException(422, "看图引擎只能选 google 或 none")
     if "chat_fallback" in patch and patch["chat_fallback"] not in FALLBACK_CHOICES:
         raise HTTPException(422, "降级策略只能选 enabled 或 none")
-    if "chat_reasoning_claude" in patch:
+    if "chat_reasoning_google" in patch:
         from ..services.model_reasoning import known_levels
 
-        allowed = {*REASONING_LEVELS, *known_levels("claude")}
-        if patch["chat_reasoning_claude"] not in allowed:
-            raise HTTPException(422, "Claude 思考档位只能选 off 或模型声明的档位：" + " / ".join(sorted(allowed)))
+        allowed = {"", *REASONING_LEVELS, *known_levels("google")}
+        if patch["chat_reasoning_google"] not in allowed:
+            raise HTTPException(422, "Google 思考档位无效。")
 
     if "hooks_enabled" in patch and patch["hooks_enabled"] not in (True, False, 0, 1, "0", "1"):
         raise HTTPException(422, "hooks_enabled 只能是开或关")
@@ -404,7 +399,7 @@ async def put_settings(patch: dict):
         raise HTTPException(422, "请在对应功能的设置中修改")
     if "listening_subscription" in patch and patch["listening_subscription"] not in ("", *ENGINES):
         raise HTTPException(422, "听力出题引擎只能选空（跟随聊天引擎）或 " + " / ".join(ENGINES))
-    for key in ("chat_model_claude", "deepseek_model", "custom_model"):
+    for key in ("chat_model_google", "chat_model_claude", "deepseek_model", "custom_model"):
         from ..services.model_catalog import model_id
         if key in patch and (not isinstance(patch[key], str) or (patch[key] and not model_id(patch[key]))):
             raise HTTPException(422, "模型名称过长或包含无效字符。")
@@ -452,13 +447,13 @@ async def put_settings(patch: dict):
             old_engine = normalize_engine(row["value"] if row is not None else None)
             new_engine = str(patch["chat_engine"])
             engine_changed = new_engine != old_engine
-        # Claude 模型/思考档位真的变了：断开常驻客户端让新选项在下一条消息生效（不清会话指针）。
-        claude_changed = False
-        for key in _CLAUDE_SETTINGS:
+        # Google 模型/思考档位真的变了：断开常驻会话让新选项在下一条消息生效（不清会话指针）。
+        google_changed = False
+        for key in _GOOGLE_SETTINGS:
             if key in patch:
                 row = cursor.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
                 if (row["value"] if row is not None else None) != str(patch[key]):
-                    claude_changed = True
+                    google_changed = True
         for key, value in patch.items():
             if key in _BOOL_KEYS:
                 db_value = "1" if value else "0"
@@ -500,10 +495,10 @@ async def put_settings(patch: dict):
                 "但正在飞的常驻客户端可能没断开，效果类似旧版“要开新会话才生效”）",
                 exc_info=True,
             )
-    elif claude_changed:
+    elif google_changed:
         from ..providers import registry
 
-        await registry.refresh_claude_clients()
+        await registry.refresh_google_clients()
 
     return await get_settings()
 
@@ -557,61 +552,63 @@ async def select_reasoning(engine: str, body: ReasoningChoice):
         raise HTTPException(422, str(error), headers={"Cache-Control": "no-store"}) from None
     except Exception:
         raise HTTPException(409, "请从当前账号返回的模型和思考档位中选择。", headers={"Cache-Control": "no-store"}) from None
-    if engine == "claude":
+    if engine == "google":
         from ..providers import registry
 
-        await registry.refresh_claude_clients()
+        await registry.refresh_google_clients()
     return result
 
 
-# Claude 订阅额度：读 ~/.claude/.credentials.json 的 OAuth token 调官方接口。
-# 安全约定（与 usage-poller.mjs 相同）：token 只用于这一个官方地址，绝不进日志/响应/落盘。
-# 60s 进程内缓存；任何失败返回上一次的成功值，从没成功过则 {"available": False}。
-_USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
-_usage_cache: dict = {"t": 0.0, "data": None}
+@router.get("/engines/google/status", dependencies=[Depends(same_origin)])
+async def google_status(probe: int = 0):
+    from ..providers import agy, registry
+
+    if probe:
+        return await registry._get_primary().probe_auth()
+    return agy.auth_status()
+
+
+@router.post("/engines/google/login", dependencies=[Depends(same_origin)])
+async def google_login():
+    from ..providers import agy, registry
+
+    try:
+        return await registry._get_primary().start_login()
+    except agy.AgyError as error:
+        raise HTTPException(502, str(error)) from None
+
+
+@router.post("/engines/google/cancel", dependencies=[Depends(same_origin)])
+async def google_cancel():
+    from ..providers import registry
+
+    return await registry._get_primary().cancel_login()
+
+
+@router.post("/engines/google/logout", dependencies=[Depends(same_origin)])
+async def google_logout():
+    from ..providers import registry
+
+    return await registry._get_primary().logout()
+
+
+@router.post("/engines/google/test", dependencies=[Depends(same_origin)])
+async def google_test():
+    from ..providers import agy, registry
+
+    try:
+        return await registry._get_primary().test_connection()
+    except agy.AgyAuthRequired as error:
+        raise HTTPException(401, str(error)) from None
+    except agy.AgyError as error:
+        raise HTTPException(502, str(error)) from None
 
 
 @router.get("/usage")
 async def usage():
-    now = time.time()
-    if _usage_cache["data"] is not None and now - _usage_cache["t"] < 60:
-        return _usage_cache["data"]
-    try:
-        cred = json.loads(
-            (Path.home() / ".claude" / ".credentials.json").read_text(encoding="utf-8")
-        )
-        token = (cred.get("claudeAiOauth") or {}).get("accessToken")
-        if not isinstance(token, str) or len(token) < 20:
-            raise ValueError("no token")
-        async with httpx.AsyncClient(timeout=20) as client:
-            res = await client.get(
-                _USAGE_URL,
-                headers={
-                    "Authorization": f"Bearer {token}",
-                    "anthropic-beta": "oauth-2025-04-20",
-                },
-            )
-            res.raise_for_status()
-            d = res.json()
+    from ..providers import registry
 
-        def _num(v):
-            return v if isinstance(v, (int, float)) else None
-
-        data = {
-            "available": True,
-            "five_hour_pct": _num((d.get("five_hour") or {}).get("utilization")),
-            "five_hour_resets": (d.get("five_hour") or {}).get("resets_at"),
-            "seven_day_pct": _num((d.get("seven_day") or {}).get("utilization")),
-            "seven_day_resets": (d.get("seven_day") or {}).get("resets_at"),
-        }
-        if data["five_hour_pct"] is None and data["seven_day_pct"] is None:
-            raise ValueError("bad shape")
-        _usage_cache.update(t=now, data=data)
-        return data
-    except Exception:
-        if _usage_cache["data"] is not None:
-            return _usage_cache["data"]
-        return {"available": False}
+    return await registry._get_primary().usage()
 
 
 @router.get("/health")
@@ -635,7 +632,7 @@ async def health():
         return {
             "status": "ok",
             "mode": mode,
-            "engine": settings.get("engine", "agent_sdk"),
+            "engine": settings.get("engine", "google"),
             "degraded": settings.get("degraded", "0") == "1",
         }
     finally:

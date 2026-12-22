@@ -24,6 +24,7 @@ CATALOG = [
     {"name": "{{date}}", "label": "今天的日期 YYYY-MM-DD"},
     {"name": "{{weekday}}", "label": "星期几（周一…周日）"},
     {"name": "{{idle_days}}", "label": "距上次和这个联系人说话几天"},
+    {"name": "{{study_idle_days}}", "label": "距上次正式学习过了几天"},
     {"name": "{{getvar::名字}}", "label": "变量的值（先找这个联系人的，再找全局的）"},
     {"name": "{{event.键}}", "label": "事件带的数据"},
     {"name": "{{random::甲::乙::丙}}", "label": "随机挑一个"},
@@ -87,6 +88,9 @@ def expand(text: str, situation: Situation, *, rng=None) -> Expansion:
             if name == "idle_days":
                 value = situation.get("idle_days")
                 return "好几" if value is None else str(value)
+            if name == "study_idle_days":
+                value = situation.get("study_idle_days")
+                return "好几" if (value is None or value >= 999) else str(int(value))
             if name.startswith("event."):
                 key = name[6:]
                 return str(situation.event[key]) if key in situation.event else raw

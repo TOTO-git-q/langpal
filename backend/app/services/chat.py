@@ -50,9 +50,10 @@ from typing import AsyncIterator
 
 from ..db import UPLOAD_DIR, get_conn
 from ..providers import registry
-from . import bubbles, chat_room, coach_bridge, guard, hooks, interject, prompts, session_pointers, course, turn_context
+from . import bubbles, chat_room, coach_bridge, guard, hooks, interject, prompts, session_pointers, teacher_brief, turn_context
 from . import recall as recall_service
 from . import actions, clock, languages, scene as scene_context
+from .learning import tblt
 from .listening_formats import profiles_for
 
 logger = logging.getLogger(__name__)
@@ -762,10 +763,24 @@ async def _speak(persona: dict, sid: int, st: _SessionState, *, role: str, langu
                       + extras.block + pre + vision_note)
         formats = {key: profile.label for key, profile in profiles_for(language).items()}
         if role == "lead" and not proactive:
+            with closing(get_conn()) as conn, conn:
+                task = None
+                try:
+                    task = tblt.active_run(conn, language)
+                    if task and joined_text.strip():
+                        task = tblt.evaluate_turn(conn, task["id"], joined_text)
+                except Exception:
+                    logger.warning("Could not evaluate TBLT chat turn", exc_info=True)
+                if task and task["stage"] == "completed":
+                    brief_block = teacher_brief.prompt_block(conn, language, clock.now(), completed_task=task)
+                else:
+                    brief_block = teacher_brief.prompt_block(conn, language, clock.now())
+                sup_mode = teacher_brief.supervision_mode(conn)
+            if task:
+                background += brief_block + "\n"
+            else:
+                background += actions.prompt_block(language, registered, formats, brief_block, supervision_mode=sup_mode)
             if scene is not None:
-                with closing(get_conn()) as conn, conn:
-                    course_line = course.brief(conn, language, clock.now())
-                background += actions.prompt_block(language, registered, formats, course_line)
                 background += scene_context.scene_block(scene, registered.get(scene.get("language")))
             if via == "stage":
                 background += scene_context.STAGE_LINE

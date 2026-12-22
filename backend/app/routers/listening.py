@@ -20,7 +20,7 @@ from ..db import get_conn
 from ..services import coach_bridge, languages, listening_errors, listening_sessions, listening_settings, listening_subscription, listening_tts, listening_preferences
 from ..services.listening_formats import Exercise, Format, Language, audio_lines, profiles_for, validate_exercise
 from ..security import same_origin
-from ..services.learning import insights, store as learning_store, words as learning_words
+from ..services.learning import graph, insights, ulm, store as learning_store, words as learning_words
 from ..services.learning.insights import JLPT_LISTENING, LISTENING_TYPES
 from ..services.listening_formats import FORMATS
 
@@ -460,7 +460,9 @@ def questions(practice_id: str):
 async def grade(practice_id: str, body: GradeRequest):
     metadata = await asyncio.to_thread(_storage, listening_sessions.metadata, practice_id)
     if metadata and metadata["receipt"] is not None:
-        return metadata["receipt"]
+        saved = metadata["receipt"]
+        await asyncio.to_thread(_record_listening, practice_id, saved)
+        return saved
     prepared = await asyncio.to_thread(_find, practice_id)
     exercise = prepared.exercise
     if len(body.selections) != len(exercise.questions) or any(
@@ -503,17 +505,30 @@ async def grade(practice_id: str, body: GradeRequest):
 def _record_listening(practice_id, receipt):
     """First grade of a practice -> study_events (replays counted from the play records)."""
     with closing(get_conn()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute("SELECT language FROM listening_sessions WHERE id = ?", (practice_id,)).fetchone()
         if row is None or conn.execute("SELECT 1 FROM study_events WHERE kind = 'listening' AND ref = ?",
                                        (practice_id,)).fetchone():
             return
         plays = conn.execute("SELECT count(*) FROM study_events WHERE kind = 'listening_play' AND ref = ?",
                              (practice_id,)).fetchone()[0]
-        learning_store.record_event(conn, "listening", row["language"], practice_id, {
+        lang, replays = row["language"], max(0, plays - 1)
+        items = [{"type": r.get("skill"), "correct": r["correct"]} for r in receipt["results"]]
+        learning_store.record_event(conn, "listening", lang, practice_id, {
             "title": receipt.get("title"), "correct": receipt["score"], "total": receipt["count"],
-            "replays": max(0, plays - 1),
-            "items": [{"type": r.get("skill"), "correct": r["correct"]} for r in receipt["results"]]})
-        learning_words.encounter(conn, row["language"], " ".join(line["text"] for line in receipt["script"]),
+            "replays": replays, "items": items})
+        try:
+            ulm.record_phase(conn, language=lang, strand="form" if replays else "input",
+                             activity="listening", active_seconds=120, ref=practice_id)
+            for idx, item in enumerate(items):
+                if skill_id := graph.resolve_type_skill(lang, "listening", item["type"]):
+                    ulm.record_opportunity(
+                        conn, opp_id=f"listening:{practice_id}:{idx}", language=lang, skill_id=skill_id,
+                        source="listening", outcome=bool(item["correct"]),
+                        assistance="replayed" if replays else "independent")
+        except Exception:
+            _log.warning("Could not record listening evidence", exc_info=True)
+        learning_words.encounter(conn, lang, " ".join(line["text"] for line in receipt["script"]),
                                  "listening:" + practice_id, "listening")
         learning_store.sync(conn)  # the missed questions become review cards right away
 

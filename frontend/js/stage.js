@@ -21,41 +21,64 @@
 
   function stopSpeech() {
     ++speechGeneration;
-    speechQueue.length = 0;
+    for (const job of speechQueue.splice(0)) {
+      if (job.animate) emit('speech', { message_id: job.messageId, state: 'cancel' });
+    }
     const job = speaking;
     speaking = null;
     job?.stop?.();
   }
 
-  function speak(messageId) {
-    speechQueue.push({ messageId, generation: speechGeneration });
+  function speak(messageId, animate = true) {
+    speechQueue.push({ messageId, animate, generation: speechGeneration });
     void nextSpeech();
+    if (speaking?.playing) prepareFollowing();
+  }
+
+  // Only prepare one line ahead, and only once the current line is audible.
+  // A rejected prefetch must not become an unhandled promise on cancellation.
+  function prepareFollowing() {
+    const next = speechQueue[0];
+    if (next && !next.prepared) {
+      next.prepared = LP.api.messageSpeech(next.messageId).catch(() => null);
+    }
   }
 
   async function nextSpeech() {
     if (speaking || !speechQueue.length) return;
     const job = speaking = speechQueue.shift();
+    LP.jine?.autoSpeechState?.(job.messageId, 'pending');
     let audio, url, started = false, finished = false;
     const finish = (state) => {
       if (finished) return;
       finished = true;
-      if (state) emit('speech', { message_id: job.messageId, state });
+      LP.jine?.autoSpeechState?.(job.messageId, 'done');
+      if (state && job.animate) emit('speech', { message_id: job.messageId, state });
       if (audio) { audio.onplaying = audio.onended = audio.onerror = null; audio.pause(); audio.removeAttribute('src'); audio.load(); }
       if (url) URL.revokeObjectURL(url);
       if (speaking === job) speaking = null;
       void nextSpeech();
     };
-    job.stop = () => finish(started ? 'end' : null);
+    job.stop = () => finish('cancel');
     try {
-      const blob = await LP.api.messageSpeech(job.messageId);
+      const blob = await (job.prepared || LP.api.messageSpeech(job.messageId));
       if (job.generation !== speechGeneration || finished) return;
+      if (!blob) { finish('error'); return; }
       url = URL.createObjectURL(blob);
       audio = new Audio(url);
-      audio.onplaying = () => { if (!started) { started = true; emit('speech', { message_id: job.messageId, state: 'start' }); } };
+      audio.onplaying = () => {
+        if (started) return;
+        started = true;
+        job.playing = true;
+        prepareFollowing();
+        LP.jine?.autoSpeechState?.(job.messageId, 'playing');
+        if (job.animate) emit('speech', { message_id: job.messageId, state: 'start' });
+      };
       audio.onended = () => finish('end');
       audio.onerror = () => finish('error');
       LP.jine?.stopSpeech?.();   // 聊天里手动点的「朗读」先停，两段声音不叠在一起
-      voice(audio);
+      LP.settings?.stopPreview?.();
+      if (job.animate) voice(audio);
       await audio.play();
     } catch (error) {
       if (!finished && job.generation === speechGeneration) finish('error');
@@ -217,5 +240,6 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
   global.addEventListener('storage', (ev) => { if (ev.key === 'lp.stage.voice' && !voiceOn()) stopSpeech(); });
-  LP.stage = { emit, reactsTo, voice, voiceOn, speak, stopSpeech, sync: (p) => ready.then(() => sync(p)), toggle, get open() { return open; }, get character() { return current; } };
+  LP.stage = { emit, reactsTo, voice, voiceOn, speak, stopSpeech, get speakingId() { return speaking?.messageId; },
+    sync: (p) => ready.then(() => sync(p)), toggle, get open() { return open; }, get character() { return current; } };
 })(window);

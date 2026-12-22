@@ -73,8 +73,9 @@ i/e 高、o/u 低，用来定嘴形）。角色窗口里张嘴跟响度，「在
 
 - 页面上的 `<audio>`（听力、复习里的片段）一播放就自动接上；不在页面上的调 `LP.stage.voice(audio)`。
   `audio.dataset.voice = 'off'` 的不接。只接同源和 `blob:` 的音频：跨域又没开 CORS 的接上会变静音。
-- 聊天里每条角色消息有「朗读」：`POST /api/chat/messages/{id}/speech` 用设置里给这门语言配的听力声音（Kokoro 或兼容接口）
-  念出来，返回 wav，最近 24 条缓存在内存里。鼠标移到按钮上时 `.../speech/warm` 先把本机声音模型加载起来（冷启动要二三十秒）。
+- 主聊天顶栏的「自动读」只控制主聊天，保存在 `lp.chat.autoread`，初次默认关。手动点「朗读」或试听配音时会停掉队列。
+- 聊天里的「朗读」调用 `POST /api/chat/messages/{id}/speech`。Ame 日英配音与「设置 → 配音」共用合成配置，其他角色读取听力设置。
+  返回 wav，最近 24 条按消息和声音配置缓存在内存里。鼠标移到按钮上时 `.../speech/warm` 先加载本机模型。
   只有她自己的消息她才对口型，别的角色的朗读不接。
 - 口语页的实时语音在口语课服务的 iframe 里（跨域），那边在被嵌入时每 33 毫秒 `postMessage`
   `{type: 'langpal:voice', level, tone}` 给外层（speaking-coach 的 `web/src/hostVoice.ts`），`stage.js` 只认 `iframe.coach-frame` 发来的。
@@ -94,10 +95,14 @@ i/e 高、o/u 低，用来定嘴形）。角色窗口里张嘴跟响度，「在
      `cues.fidget` 是没人理她时隔半分钟左右自己做的小动作，`cues.waiting` 是等你回消息时看手机用的手势。
    - `stickers`：贴图 id → `pose` 她发这张时比的手势、`mood` 表情、`seen` 你发这张她看到时的表情（不写就用 `mood`）、
      `wink` 眨一只眼、`hold` 比多久。
-   - `voice`：她的消息朗读时的音色（只改声音质感，不改念法和语速；后端 `services/voice_timbre.py`）：
+   - `voice`：匹配角色和备用音色。Ame 的日英语音优先使用 `services/character_voice.py` 的保存值或预设。
+     日语预设以 VOICEVOX:ナースロボ＿タイプＴ 的楽々或ノーマル为主声，同步合成内緒話作为气声。英语在 Kokoro 推理之前混合 Nicole 和 Heart。
+     `PATCH /api/voice/character` 只保存一种语言，旧的双语 PUT 仍可用。预设或台词调整后，在配好引擎的主机上运行
+     `python tools/render_voice_samples.py` 重新生成 `backend/app/services/voice_samples/` 里的试听文件。缺少匹配文件时自动现场合成。
+     备用音色的参数见 `services/voice_timbre.py`。
      `pitch` 音高抬几个半音（连共鸣一起抬，声音更小更轻）、`breath` 气声比人声低几 dB、`nasal` 鼻音抬几 dB、
-     `close` 贴麦感抬几 dB。糖糖现在是 `1.8 / -22 / 3 / 2.5`；英文另用 af_nicole 当底子（它本身低、慢，
-     所以 `rate 1.34`、`pitch 5.5`，气声等减轻）。可以按语言另写一项盖在上面（`"en": {...}`），
+     `close` 贴麦感抬几 dB。备用值为 `1.8 / -22 / 3 / 2.5`，旧版英语使用 af_nicole（`rate 1.34`、`pitch 5.5`）。
+     可以按语言另写一项盖在上面（`"en": {...}`），
      里面还能写 `base`（用本机哪个 Kokoro 音色当底子，例如 `af_nicole`；本机没有这个文件就照设置里的）和
      `rate`（语速倍数：换的底子本身念得慢时用它拉回原来的语速）。
    - `linger`：一轮说完心情留在脸上的比例（`weight`，按心情）和淡掉要几秒（`seconds`）。`fidgetMood`：心情还在时挑哪些小动作。
