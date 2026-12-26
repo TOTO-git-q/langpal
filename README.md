@@ -107,3 +107,7 @@ node tests/ui/preview.mjs
 
 - `.env`：DeepSeek 的 key、本机语音合成的路径。不进 git。
 - Claude 用本机 Claude Code 的登录；ChatGPT 在 设置 › 模型与账号 里登录，授权加密存在 `%LOCALAPPDATA%\LangPal\`。
+
+## License / 许可证
+
+Original project-owned source code and associated documentation: [MIT License](LICENSE). Third-party material is excluded; see [license scope](LICENSE-SCOPE.md) and the existing attribution notices.
